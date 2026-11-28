@@ -1268,17 +1268,25 @@ function kiWoche() {
       checkins: w.checkins.map(function (c) { return { tag: new Date(c.datum + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long' }), art: c.art, schlaf: c.schlaf, energie: c.energie, stimmung: c.stimmung, tag_gesamt: c.tag, notiz: c.notiz }; }),
       dankbarkeit: w.dank.map(function (x) { return x.text; }),
       gut_gemacht: w.gut.map(function (x) { return x.text; }),
-      regeln_reflexionen: w.refl.map(function (x) { var r = regel(x.regelId); return { regel: r ? r.titel : '', wirkung: x.wirkung, notiz: x.notiz }; })
+      regeln_reflexionen: w.refl.map(function (x) { var r = regel(x.regelId); return { regel: r ? r.titel : '', wirkung: x.wirkung, notiz: x.notiz }; }),
+      werte: actWerte().map(function (v) {
+        return { wert: v.name, bedeutung: v.beschreibung || '', wochen_check: actCheck(v.id, actWoche(0)), vorwoche: actCheck(v.id, actWoche(-1)),
+          tagesschritte: w.tage.map(function (t) { var s = actSchritt(v.id, t.tag); return s ? { tag: new Date(t.tag + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long' }), schritt: s.text, status: s.status || 'offen' } : null; }).filter(Boolean) };
+      }),
+      gedanken_entschaerft: D.Entschaerft.filter(function (x) { return w.tage.some(function (t) { return t.tag === tagIso(new Date(x.datum)); }); }).map(function (x) { var v = x.wertId ? wert(x.wertId) : null; return { tag: new Date(x.datum).toLocaleDateString('de-DE', { weekday: 'long' }), gedanke: x.gedanke, geschichte: x.geschichte, halt_vorher: x.vorher, halt_nachher: x.nachher, schritt_zu_wert: v ? v.name : '' }; })
     };
-    var prompt = 'Du schreibst einen persönlichen Wochenrückblick in einer deutschsprachigen Selbsthilfe-App. Sprich die Person mit du an, warm, ehrlich und konkret, ohne zu bewerten und ohne Fachjargon. Skalen: Anspannung 0-10 (10 = am Limit), Check-ins 1-5 (5 = sehr gut). Erfinde nichts, beziehe dich nur auf die Daten. Stelle keine Diagnosen. Würdige ausdrücklich, was die Person unter gut_gemacht notiert hat.\n' + KI_SICHER +
+    var mitWerten = daten.werte.some(function (v) { return v.wochen_check != null || v.tagesschritte.length; }) || daten.gedanken_entschaerft.length;
+    var prompt = 'Du schreibst einen persönlichen Wochenrückblick in einer deutschsprachigen Selbsthilfe-App. Sprich die Person mit du an, warm, ehrlich und konkret, ohne zu bewerten und ohne Fachjargon. Skalen: Anspannung 0-10 (10 = am Limit), Check-ins 1-5 (5 = sehr gut). Erfinde nichts, beziehe dich nur auf die Daten. Stelle keine Diagnosen. Würdige ausdrücklich, was die Person unter gut_gemacht notiert hat.' +
+      (mitWerten ? ' Die App nutzt Elemente der Akzeptanz- und Commitment-Therapie. werte: wochen_check und vorwoche sind die eigene Einschätzung 0-10, wie sehr die Person nach dem Wert gelebt hat (null = nicht eingeschätzt); tagesschritte sind kleine geplante Schritte mit status ja (geschafft), teils (ein Stück), nein (heute nicht) oder offen. gedanken_entschaerft sind Übungen, bei denen die Person Abstand zu einem belastenden Gedanken genommen hat; halt_vorher und halt_nachher (0-10) zeigen, wie fest der Gedanke sie hielt. Werte „nein“ oder niedrige Zahlen nie als Versagen, sondern freundlich und neugierig. Erwähne wiederkehrende Geschichten nur behutsam. Beziehe den Vorschlag für nächste Woche wenn möglich auf einen Wert.' : '') + '\n' + KI_SICHER +
       (frage ? '\nDie Person fragt besonders: """' + frage + '"""' : '') + '\n\nDaten der letzten 7 Tage:\n' + JSON.stringify(daten) +
-      '\n\nAntworte nur mit JSON: {"zusammenfassung": "3-4 Sätze", "muster": ["2-3 beobachtete Muster, jeweils mit Beleg aus den Daten"], "geholfen": ["was nachweislich geholfen hat"], "naechste_woche": "ein kleiner, konkreter Vorschlag", "frage": "eine offene Frage zum Nachdenken"}';
+      '\n\nAntworte nur mit JSON: {"zusammenfassung": "3-4 Sätze", "muster": ["2-3 beobachtete Muster, jeweils mit Beleg aus den Daten"], "geholfen": ["was nachweislich geholfen hat"], "naechste_woche": "ein kleiner, konkreter Vorschlag", "frage": "eine offene Frage zum Nachdenken"' + (mitWerten ? ', "werte": "2-3 Sätze dazu, wie die Person diese Woche nach ihren Werten gelebt hat und was ihr beim Abstand zu Gedanken geholfen hat"' : '') + '}';
     return ki.json(prompt, { modelTier: 'default' });
   }).then(function (r) {
     kiLaeuft('kiWoche', false); r = r || {};
     var li = function (a) { return (a || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join(''); };
     aus.innerHTML = (r.zusammenfassung ? '<p class="kiantwort">' + esc(r.zusammenfassung) + '</p>' : '') +
       (r.muster && r.muster.length ? '<div class="kikopf">Muster</div><ul class="kiliste">' + li(r.muster) + '</ul>' : '') +
+      (r.werte ? '<div class="kikopf">Deine Werte</div><p>' + esc(r.werte) + '</p>' : '') +
       (r.geholfen && r.geholfen.length ? '<div class="kikopf">Was geholfen hat</div><ul class="kiliste">' + li(r.geholfen) + '</ul>' : '') +
       (r.naechste_woche ? '<div class="kikopf">Für nächste Woche</div><p>' + esc(r.naechste_woche) + '</p>' : '') +
       (r.frage ? '<div class="anker" style="margin-top:14px;cursor:default"><div class="label">Zum Nachdenken</div><blockquote>' + esc(r.frage) + '</blockquote></div>' : '');
@@ -2389,11 +2397,35 @@ function anspZiehen() {
    Kompass-Startseite: Tagesmittel, Eintragen per Tipp, Frühwarnzeichen als Stern
    ========================================================= */
 var ACT_FARBEN = ['#CFAA62', '#7FA3C6', '#B5A2CF', '#8FAE8A', '#C98F7A', '#7FA3A0'];
-var ACT_VORSCHLAG = {
-  'Selbstschutz': ['Eine Aufgabe zurückgeben, die nicht meine ist', 'Pünktlich Feierabend machen', 'Einmal „Das schaffe ich heute nicht“ sagen'],
-  'Klarheit': ['Im Meeting eine Sache klar ansprechen', 'Eine offene Frage per Mail klären', 'Einer Person sagen, was ich mir wünsche'],
-  'Selbstmitgefühl': ['10 Minuten spazieren, ohne Handy', 'Mir abends einen freundlichen Satz sagen', 'Eine Pause machen, bevor ich erschöpft bin']
-};
+/* Werte-Auswahl nach ACT: Werte sind Richtungen, keine Ziele. Gruppiert nach den Lebensbereichen der ACT-Zielscheibe. */
+var ACT_KATALOG = [
+  { bereich: 'Beziehungen', werte: [
+    ['Verbundenheit', 'Ich bin offen und wirklich da für Menschen, die mir wichtig sind.', ['Einer Person schreiben, an die ich denke', 'Beim Gespräch das Handy weglegen', 'Jemanden fragen, wie es ihm wirklich geht']],
+    ['Ehrlichkeit', 'Ich sage, was wahr ist, freundlich und klar.', ['Einmal sagen, wie es mir wirklich geht', 'Eine kleine Sache ansprechen, die mich stört', 'Ehrlich Nein sagen statt auszuweichen']],
+    ['Fürsorge', 'Ich kümmere mich um andere, ohne mich selbst zu vergessen.', ['Jemandem eine kleine Freude machen', 'Hilfe anbieten und dabei auf meine Grenze achten', 'Für mich etwas Gutes kochen']],
+    ['Vertrauen', 'Ich lasse andere an mich heran und verlasse mich auf sie.', ['Um eine kleine Hilfe bitten', 'Etwas Persönliches erzählen', 'Eine Aufgabe abgeben, ohne nachzukontrollieren']]
+  ] },
+  { bereich: 'Arbeit und Lernen', werte: [
+    ['Klarheit', 'Ich sage, was ich brauche, sachlich und freundlich.', ['Im Meeting eine Sache klar ansprechen', 'Eine offene Frage per Mail klären', 'Einer Person sagen, was ich mir wünsche']],
+    ['Verantwortung', 'Ich stehe zu dem, was meins ist, und gebe zurück, was nicht meins ist.', ['Eine Zusage einhalten, auch wenn sie klein ist', 'Eine Aufgabe zurückgeben, die nicht meine ist', 'Einen Fehler offen ansprechen']],
+    ['Neugier', 'Ich gehe offen auf Neues zu und lerne gern dazu.', ['10 Minuten über etwas lesen, das mich interessiert', 'Eine Frage stellen statt zu raten', 'Etwas auf eine neue Art probieren']],
+    ['Sinn', 'Ich tue Dinge, die für mich oder andere einen Unterschied machen.', ['Bei einer Aufgabe kurz überlegen, wofür sie gut ist', 'Eine Sache tun, die jemandem wirklich hilft', 'Abends aufschreiben, was heute wichtig war']]
+  ] },
+  { bereich: 'Für mich selbst', werte: [
+    ['Selbstmitgefühl', 'Ich spreche mit mir wie mit einem guten Freund.', ['Mir abends einen freundlichen Satz sagen', 'Eine Pause machen, bevor ich erschöpft bin', 'Mir einen Fehler verzeihen']],
+    ['Selbstschutz', 'Ich trage nur, was wirklich meins ist.', ['Eine Aufgabe zurückgeben, die nicht meine ist', 'Pünktlich Feierabend machen', 'Einmal „Das schaffe ich heute nicht“ sagen']],
+    ['Gesundheit', 'Ich sorge gut für meinen Körper und meinen Schlaf.', ['10 Minuten spazieren, ohne Handy', 'Vor 23 Uhr ins Bett gehen', 'Genug trinken und eine richtige Mahlzeit essen']],
+    ['Mut', 'Ich tue, was mir wichtig ist, auch wenn ich Angst habe.', ['Eine Sache angehen, die ich vor mir herschiebe', 'Meine Meinung sagen, auch wenn ich unsicher bin', 'Einen kleinen ersten Schritt machen']]
+  ] },
+  { bereich: 'Freizeit und Erleben', werte: [
+    ['Freude', 'Ich gönne mir Momente, die mir guttun.', ['Ein Lied hören, das ich mag', '15 Minuten für etwas, das mir Spaß macht', 'Etwas Schönes bewusst genießen']],
+    ['Kreativität', 'Ich gestalte und probiere aus.', ['10 Minuten zeichnen, schreiben oder bauen', 'Etwas auf eigene Art machen', 'Eine Idee aufschreiben']],
+    ['Natur', 'Ich bin gern draußen und nehme meine Umgebung wahr.', ['Eine Runde draußen gehen', 'Fünf Dinge in der Natur bewusst ansehen', 'Mittagspause im Freien']],
+    ['Gelassenheit', 'Ich lasse Dinge sein, die ich nicht ändern kann.', ['Drei ruhige Atemzüge vor einer schwierigen Aufgabe', 'Einen Gedanken bemerken und ziehen lassen', '5 Minuten ohne Ablenkung sitzen']]
+  ] }
+];
+var ACT_VORSCHLAG = {};
+ACT_KATALOG.forEach(function (b) { b.werte.forEach(function (w) { ACT_VORSCHLAG[w[0]] = w[2]; }); });
 var ACT_ALLG = ['Etwas Kleines tun, das zu diesem Wert passt', '5 Minuten bewusst dafür nehmen', 'Einer Person davon erzählen'];
 var ACT_GESCH = ['Die Ich-genüge-nicht-Geschichte', 'Die Alles-geht-schief-Geschichte', 'Die Ich-muss-alles-tragen-Geschichte', 'Die Keiner-mag-mich-Geschichte'];
 var ACT_UE = null;
@@ -2417,7 +2449,7 @@ function actCheck(wid, woche) { var x = D.WerteCheck.find(function (c) { return 
 /* ---------- Startseite: ein kleiner Schritt pro Wert ---------- */
 function actStartKarte() {
   var l = actWerte();
-  if (!l.length) return '<div class="block act-karte"><p class="act-unterkopf">Ein kleiner Schritt pro Wert</p><button class="act-z" data-act="nav" data-id="werte" style="--wf:var(--accent)"><span class="act-p">✦</span><span class="txt"><span class="act-n">Noch keine Werte</span><span class="act-t offen">Lege fest, was dir wichtig ist</span></span>' + actPfeil() + '</button></div>';
+  if (!l.length) return '<div class="block act-karte"><p class="act-unterkopf">Ein kleiner Schritt pro Wert</p><button class="act-z" data-act="nav" data-id="werte" style="--wf:var(--accent)"><span class="act-p">✦</span><span class="txt"><span class="act-n">Noch keine Werte</span><span class="act-t offen">Wähle aus, was dir wichtig ist</span></span>' + actPfeil() + '</button></div>';
   var html = '<div class="block act-karte"><p class="act-unterkopf">Ein kleiner Schritt pro Wert</p>';
   l.forEach(function (w) {
     var s = actSchritt(w.id), fertig = s && s.status === 'ja';
@@ -2640,6 +2672,31 @@ AKT.actAnspAuf = function () {
 document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.act === 'actAnspAuf') { e.preventDefault(); AKT.actAnspAuf(); } });
 NACH.kompass = function () {};
 
+/* Werte entdecken: Auswahl zum Antippen */
+function actKatalogHtml() {
+  var da = {}; D.Werte.forEach(function (w) { da[String(w.name).trim().toLowerCase()] = 1; });
+  var n = D.Werte.length;
+  var html = '<h3>Werte entdecken</h3><div class="block act-katalog"><p class="leise" style="margin:0 0 4px;font-size:15px;line-height:1.5">Werte sind wie eine Himmelsrichtung: Du kommst nie an, aber sie zeigen dir den Weg. Frag dich: Wofür möchte ich stehen? Wie möchte ich mit mir und anderen umgehen?</p>' +
+    '<p class="leise klein" style="margin:0 0 6px">' + (n >= 4 ? 'Du hast ' + n + ' Werte. Weniger ist oft mehr.' : 'Tipp: 3 bis 4 Werte reichen. Antippen fügt einen Wert hinzu.') + '</p>';
+  ACT_KATALOG.forEach(function (b) {
+    html += '<p class="act-unterkopf" style="margin-top:14px">' + esc(b.bereich) + '</p><div class="act-kat">';
+    b.werte.forEach(function (w) {
+      var an = da[w[0].toLowerCase()];
+      html += '<button class="act-kw' + (an ? ' an' : '') + '"' + (an ? ' disabled' : ' data-act="actWertNeu" data-n="' + esc(w[0]) + '"') + '><b>' + (an ? '✓ ' : '') + esc(w[0]) + '</b><small>' + esc(w[1]) + '</small></button>';
+    });
+    html += '</div>';
+  });
+  return html + '</div>';
+}
+AKT.actWertNeu = function (d) {
+  var w = null;
+  ACT_KATALOG.forEach(function (b) { b.werte.forEach(function (x) { if (x[0] === d.n) w = x; }); });
+  if (!w || D.Werte.some(function (x) { return String(x.name).trim().toLowerCase() === w[0].toLowerCase(); })) return;
+  sichere('Werte', { id: '', name: w[0], beschreibung: w[1], reihenfolge: D.Werte.length });
+  toast(w[0] + ' ist jetzt einer deiner Werte.');
+  render(true);
+};
+
 /* ---------- Einhängen in die bestehenden Seiten ---------- */
 (function () {
   var kompass = VIEWS.kompass;
@@ -2673,7 +2730,8 @@ NACH.kompass = function () {};
   var werte = VIEWS.werte;
   VIEWS.werte = function () {
     var h = werte.apply(this, arguments), k = nordsternKopf();
-    if (!D.Werte.length) return h;
+    h = h.replace('<div class="aktionen"><button class="btn primaer" data-act="wertEdit">', actKatalogHtml() + '<div class="aktionen"><button class="btn' + (D.Werte.length ? ' primaer' : '') + '" data-act="wertEdit">');
+    if (!D.Werte.length) return h.replace(leer('Noch keine Werte notiert.', 'Was ist dir im Leben wirklich wichtig? Zum Beispiel Sicherheit, Ehrlichkeit, Selbstmitgefühl.', ''), '');
     var karte = '<button class="block dankkarte" data-act="nav" data-id="wertCheck" style="margin-bottom:18px"><span class="sym" style="--c:#C9A45C">' + ikon('kompass') + '</span><span class="txt"><strong>Wochen-Check</strong><small>Wie sehr hast du diese Woche nach deinen Werten gelebt?</small></span>' + actPfeil() + '</button>';
     return h.indexOf(k) > -1 ? h.replace(k, k + karte) : karte + h;
   };

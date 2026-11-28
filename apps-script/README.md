@@ -32,6 +32,8 @@ Elemente aus der Akzeptanz- und Commitment-Therapie (ACT).
 - **Richtung für heute** auf „Heute“: ein kleiner Schritt pro Wert (Vorschläge oder eigener Text), darunter der Nordstern für heute. Abends abhaken bei „Gut gemacht“: Geschafft, Ein Stück oder Heute nicht.
 - **Wochen-Check**: jeden Wert einmal pro Woche von 0 bis 10 einschätzen (über die Werte-Karte oder „Mein Nordstern“). Im Wochenrückblick zeigt die **Werte-Landkarte** diese Woche im Vergleich zur Vorwoche und die Tagesschritte.
 - **Gedanke entschärfen** im SOS: 5 Schritte (aufschreiben, „Ich habe den Gedanken …“, Geschichte benennen, „Danke, Kopf“, kleiner Schritt zu einem Wert). Im Wochenrückblick steht, wie oft und welche Geschichten.
+- **Werte entdecken** unter „Mein Nordstern“: 16 typische Werte nach den Lebensbereichen der ACT-Zielscheibe (Beziehungen, Arbeit und Lernen, Für mich selbst, Freizeit und Erleben), mit einem Satz in Ich-Form. Antippen fügt den Wert hinzu, jeder bringt passende Schritt-Vorschläge mit.
+- **Gemini-Wochenauswertung**: bekommt Wochen-Check, Tagesschritte und entschärfte Gedanken mit und schreibt einen eigenen Abschnitt „Deine Werte“.
 - **Startseite**: Der Kompass zeigt das gerundete Tagesmittel der Anspannung. Eingetragen wird per Tipp auf den Kompass. Die Frühwarnzeichen sitzen als Stern unter dem Check-in, in der Farbe der Stufe, und leuchten und pulsieren stärker, je mehr Punkte es sind.
 
 | Tabellenblatt | Inhalt |

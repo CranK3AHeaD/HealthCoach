@@ -995,4 +995,11 @@ details.act-tv .tagesverlauf { border-top: 0; margin-top: 6px; }
 .act-ansp-modal input[type=text] { width: 100%; margin: 14px 0 12px; border-radius: var(--r-s); border: 1px solid var(--line-2); background: var(--bg-2); padding: 12px 14px; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .act-fw .fw-stern { animation: none; filter: drop-shadow(0 0 calc(2px + 8px * var(--int, 0)) currentColor); } }
 @media (prefers-reduced-motion: reduce) { .act-gedanke q, .act-danke button { transition: none; } }
+.act-kat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.act-kw { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg-2); color: inherit; min-width: 0; }
+.act-kw b { font: 400 16px/1.25 var(--font-h); }
+.act-kw small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.act-kw.an { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); cursor: default; }
+.act-kw.an b { color: var(--accent); }
+@media (max-width: 340px) { .act-kat { grid-template-columns: 1fr; } }
 </style>
