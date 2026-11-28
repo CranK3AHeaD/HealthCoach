@@ -4,7 +4,7 @@ Die App läuft als Google-Apps-Script-Web-App mit einem Google Sheet als Datenba
 
 ## Einrichtung im bestehenden Lebenskompass-Projekt
 1. Das Apps-Script-Projekt des Lebenskompass öffnen.
-2. Den Inhalt von `Code.gs`, `Index.html`, `Styles.html` und `App.html` jeweils komplett ersetzen.
+2. Den Inhalt von `Code.gs`, `Index.html` und allen `App*.html`- und `Styles*.html`-Dateien jeweils komplett ersetzen (fehlende als HTML-Datei mit gleichem Namen anlegen). Mit der automatischen Bereitstellung passiert das von selbst.
 3. Optional: neue Skriptdatei `Datenuebernahme` anlegen (nicht im Repository, enthält persönliche Daten) und einmal `datenUebernehmen` ausführen.
 4. **Projekteinstellungen → Skript-Eigenschaften**: `GEMINI_API_KEY` mit deinem Gemini-Schlüssel anlegen (optional `GEMINI_MODEL`, Standard `gemini-2.5-flash`).
 5. **Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue Version → Bereitstellen**.
