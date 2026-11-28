@@ -61,7 +61,12 @@ Direktlink: `?v=fwz`.
 - In den Skript-Eigenschaften `APP_ID` mit der Bereitstellungs-ID anlegen (Bereitstellen → Bereitstellungen verwalten, die lange ID). Im Editor liefert Google sonst die Test-Adresse (`/dev`), die nur angemeldet funktioniert.
 - Den persönlichen Link bekommst du im Editor mit `linkOhneBanner` (steht im Ausführungsprotokoll) oder in der App unter Zahnrad → Auf den Startbildschirm. Danach führen auch die Erinnerungs-Mails zur Hülle.
 - Adresse der Hülle: `https://crank3ahead.github.io/HealthCoach/kompass/?a=…&k=…` (Konstante `APP.huelle` in `Code.gs`).
-- Neuen Schlüssel erzwingen: `APP_SCHLUESSEL` in den Skript-Eigenschaften löschen, dann `linkOhneBanner` erneut ausführen.
+- Neuen Schlüssel erzeugen: Im Editor `schluesselErneuern` ausführen. Der neue Link steht im Ausführungsprotokoll; alte Links (Home-Bildschirm, ältere Mails) funktionieren danach nicht mehr.
+
+## Sicherheit
+- Funktionen ohne Unterstrich am Ende kann jeder Besucher der Web-App direkt aufrufen (`google.script.run`). Darum enden alle Funktionen für die App auf `_` und laufen nur über `api()` mit Schlüssel. Funktionen für den Editor (`linkOhneBanner`, `schluesselErneuern`, `testeKI`, `einrichten`) prüfen zuerst, ob du selbst sie ausführst. Neue Funktionen bitte nach derselben Regel anlegen.
+- Gemini: In der kostenlosen Stufe darf Google Eingaben zur Verbesserung seiner Dienste nutzen und von Menschen prüfen lassen. Für diese Daten deshalb in Google AI Studio die Abrechnung für das Projekt des `GEMINI_API_KEY` aktivieren (bezahlte Stufe).
+- `CLASPRC_JSON` ist ein dauerhafter Zugang zu deinem Google-Konto. Wer auf `main` schreiben darf, kann darüber Code einspielen, der als du läuft. Keine weiteren Mitarbeiter ins Repository holen. Falls der Zugang je nach außen gerät: unter https://myaccount.google.com/permissions den Zugriff von clasp entfernen und neu anmelden.
 
 ## Automatisch aus GitHub bereitstellen
 Der Ablauf `.github/workflows/apps-script.yml` lädt nach jedem Merge mit Änderungen in `apps-script/` den Code per [clasp](https://github.com/google/clasp) ins Apps-Script-Projekt und macht daraus eine neue Version der bestehenden Bereitstellung. Der Link bleibt gleich.
