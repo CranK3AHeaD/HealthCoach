@@ -1,0 +1,13 @@
+/* AppStart: Start der App (muss als letzter Teil eingebunden werden)
+   Wird in Index.html zusammen mit den anderen App-Teilen in EINEN gemeinsamen
+   Funktionsbereich eingebunden; alle Teile sehen dieselben Variablen. Kein <script> hier. */
+
+setzeTheme(ls('lk_theme') || 'nacht');
+var c = ls('lk_daten');
+if (c) TABELLEN.concat(['sheetUrl']).forEach(function (t) { if (c[t] != null) D[t] = c[t]; });
+outbox = ls('lk_outbox') || [];
+var ZIEL = window.LK_START || {};
+if (ZIEL.view) { stapel = HAUPT.indexOf(ZIEL.view) > -1 ? [] : [{ view: 'kompass', param: null }]; route = { view: ZIEL.view, param: ZIEL.param || null }; tiefe = stapel.length; }
+if (c) render(true);
+laden().then(function () { if (!outbox.length) startausstattung(); });
+abarbeiten();

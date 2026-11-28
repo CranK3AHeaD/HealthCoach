@@ -7,7 +7,7 @@ Eine persönliche Web-App für den Alltag mit Anspannung und Krisen: Regeln nach
 ## Was die App kann
 
 - **Heute**: Kompass mit dem Tagesmittel der Anspannung (Eintrag per Tipp), Check-ins am Morgen und Abend, Dankbarkeit und „Gut gemacht“ als Ringe, „Richtung für heute“ mit einem kleinen Schritt pro Wert.
-- **Kompass**: eigene Regeln, sortiert nach Lebensbereichen und Situationen, dazu „Mein Nordstern“ mit Werten.
+- **Meine Regeln**: eigene Regeln, sortiert nach Lebensbereichen und Situationen, dazu „Mein Nordstern“ mit Werten.
 - **SOS**: Notfall-Skills je nach Anspannung, „Gedanke entschärfen“ in 5 Schritten (ACT), Kontakte und Krisennummern mit einem Tipp erreichbar.
 - **Frühwarnzeichen**: eigene Zeichen mit Gewicht und Hilfe-Schritten. Die App zählt die Punkte der letzten Tage und zeigt eine von drei Stufen (Stabil, Achtsam, Handeln), immer mit Symbol und Wort statt nur Farbe.
 - **Rückblick**: Zeitstrahl, Tagesverlauf als Stimmungsband, Werte-Landkarte im Wochenvergleich und eine Wochenauswertung durch Gemini.
@@ -24,7 +24,9 @@ Einrichtung, Tabellenblätter, Direktlinks und die automatische Bereitstellung s
 | Datei oder Ordner | Inhalt |
 |---|---|
 | `apps-script/Code.gs` | Server-Seite: Sheet-Zugriff, Gemini, Erinnerungen, Zugangsschlüssel |
-| `apps-script/Index.html`, `App.html`, `Styles.html` | Oberfläche der App |
+| `apps-script/Index.html` | Grundgerüst der Oberfläche, bindet die Teile unten ein |
+| `apps-script/App*.html` | Programm der Oberfläche in Teilen: Kern, Frühwarnzeichen, Kompass, ACT, Start (ohne eigenes `<script>`, Index.html fasst sie zusammen) |
+| `apps-script/Styles*.html` | Gestaltung in Teilen: Grundlage, Frühwarnzeichen, Kompass, ACT, Barrierefreiheit |
 | `apps-script/appsscript.json`, `.claspignore` | Projekt-Einstellungen für Apps Script und clasp |
 | `kompass/` | Hülle ohne Google-Hinweis (GitHub Pages) |
 | `icons/` | App-Symbole für Home-Bildschirm und Hülle |
