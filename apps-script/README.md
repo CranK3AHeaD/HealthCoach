@@ -9,7 +9,7 @@ Dieselbe App wie die Supabase-Variante (Branch `app-v1`), aber als Apps-Script-W
 4. **Projekteinstellungen → Skript-Eigenschaften**: `GEMINI_API_KEY` mit deinem Gemini-Schlüssel anlegen (optional `GEMINI_MODEL`, Standard `gemini-2.5-flash`).
 5. **Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue Version → Bereitstellen**.
 
-Das vorhandene Daten-Sheet wird weiter genutzt. Neue Tabellenblätter (Skills, SkillLog, Dankbarkeit, GutGemacht, CheckIns, Fruehwarnzeichen, FwEintraege, FwEinstellungen) und neue Spalten legt die App selbst an.
+Das vorhandene Daten-Sheet wird weiter genutzt. Neue Tabellenblätter (Skills, SkillLog, Dankbarkeit, GutGemacht, CheckIns, Fruehwarnzeichen, FwEintraege, FwEinstellungen, WerteSchritte, WerteCheck, Entschaerft) und neue Spalten legt die App selbst an.
 
 ## Erinnerungen
 In der App unter Einstellungen → Erinnerungen einschalten. Das legt einen stündlichen Zeit-Trigger an, der die Mails zu den gewählten Zeiten schickt. Links in der Mail führen direkt zum Check-in, zur Dankbarkeit oder zum Wochenrückblick.
@@ -25,6 +25,20 @@ Wie die Dankbarkeit, nur für das, was du an dem Tag gut gemacht hast. Zweiter R
 | `GutGemacht` | id, datum, nr, text (eine Zeile pro Eintrag, wie `Dankbarkeit`) |
 
 Direktlink: `?v=gut`.
+
+## ACT: Werte leben, Gedanken entschärfen
+Elemente aus der Akzeptanz- und Commitment-Therapie (ACT).
+
+- **Richtung für heute** auf „Heute“: ein kleiner Schritt pro Wert (Vorschläge oder eigener Text), darunter der Nordstern für heute. Abends abhaken bei „Gut gemacht“: Geschafft, Ein Stück oder Heute nicht.
+- **Wochen-Check**: jeden Wert einmal pro Woche von 0 bis 10 einschätzen (über die Werte-Karte oder „Mein Nordstern“). Im Wochenrückblick zeigt die **Werte-Landkarte** diese Woche im Vergleich zur Vorwoche und die Tagesschritte.
+- **Gedanke entschärfen** im SOS: 5 Schritte (aufschreiben, „Ich habe den Gedanken …“, Geschichte benennen, „Danke, Kopf“, kleiner Schritt zu einem Wert). Im Wochenrückblick steht, wie oft und welche Geschichten.
+- **Startseite**: Der Kompass zeigt das gerundete Tagesmittel der Anspannung. Eingetragen wird per Tipp auf den Kompass. Die Frühwarnzeichen sitzen als Stern unter dem Check-in, in der Farbe der Stufe, und leuchten und pulsieren stärker, je mehr Punkte es sind.
+
+| Tabellenblatt | Inhalt |
+|---|---|
+| `WerteSchritte` | id (ws-Datum-Wert), datum, wertId, text, status (ja, teils, nein oder leer) |
+| `WerteCheck` | id (wc-Woche-Wert), woche (Montag als Datum), wertId, wert (0 bis 10) |
+| `Entschaerft` | id, datum, gedanke, geschichte, vorher, nachher, wertId |
 
 ## Frühwarnzeichen
 Eigene Zeichen mit Bereich, „Woran ich es merke“, Gewicht (1 bis 3), Alarm, Hilfe-Schritten und Skill, auf Wunsch mit KI formuliert. Die App zählt die Punkte der letzten Tage und zeigt eine von drei Stufen: Stabil (Welle), Achtsam (Dreieck) und Handeln (Raute), immer mit Symbol und Wort statt nur Farbe.

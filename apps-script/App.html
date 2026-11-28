@@ -5,7 +5,7 @@
 /* =========================================================
    Zustand, Speicher, Synchronisierung
    ========================================================= */
-var TABELLEN = ['Bereiche', 'Situationen', 'Werte', 'Regeln', 'Reflexionen', 'Skills', 'SkillLog', 'Dankbarkeit', 'GutGemacht', 'CheckIns', 'Fruehwarnzeichen', 'FwEintraege', 'FwEinstellungen'];
+var TABELLEN = ['Bereiche', 'Situationen', 'Werte', 'Regeln', 'Reflexionen', 'Skills', 'SkillLog', 'Dankbarkeit', 'GutGemacht', 'CheckIns', 'Fruehwarnzeichen', 'FwEintraege', 'FwEinstellungen', 'WerteSchritte', 'WerteCheck', 'Entschaerft'];
 var STATUS = { gilt: 'Gilt', entwurf: 'Entwurf', pruefen: 'Überprüfen' };
 var WIRKUNG = {
   geholfen: { label: 'Hat geholfen', zeichen: '✓' },
@@ -53,7 +53,7 @@ function ikon(sym, cls) {
   return '<span class="ic-txt">' + esc(sym || '·') + '</span>';
 }
 
-var D = { Bereiche: [], Situationen: [], Werte: [], Regeln: [], Reflexionen: [], Skills: [], SkillLog: [], Dankbarkeit: [], GutGemacht: [], CheckIns: [], Fruehwarnzeichen: [], FwEintraege: [], FwEinstellungen: [], sheetUrl: '' };
+var D = { Bereiche: [], Situationen: [], Werte: [], Regeln: [], Reflexionen: [], Skills: [], SkillLog: [], Dankbarkeit: [], GutGemacht: [], CheckIns: [], Fruehwarnzeichen: [], FwEintraege: [], FwEinstellungen: [], WerteSchritte: [], WerteCheck: [], Entschaerft: [], sheetUrl: '' };
 var route = { view: 'kompass', param: null };
 var tiefe = 0;
 var filter = { q: '', bereich: '', fav: false, status: '' };
@@ -279,7 +279,7 @@ function render(still) {
   $('#brand').hidden = unter;
   $('#topTitel').hidden = !unter;
   $('#topTitel').textContent = titel;
-  var navZiel = { regel: 'regeln', bereich: 'regeln', jetzt: 'sos', edit: 'regeln', werte: 'regeln', skill: 'sos', skills: 'sos', skillFertig: 'sos', verlauf: 'rueckblick', woche: 'rueckblick', erfahrungen: 'rueckblick', dank: 'kompass', gut: 'kompass', checkin: 'kompass', bereiche: 'mehr', situationen: 'mehr', erinnerung: 'mehr' }[v] || v;
+  var navZiel = { regel: 'regeln', bereich: 'regeln', jetzt: 'sos', edit: 'regeln', werte: 'regeln', skill: 'sos', skills: 'sos', skillFertig: 'sos', verlauf: 'rueckblick', woche: 'rueckblick', erfahrungen: 'rueckblick', dank: 'kompass', entschaerfen: 'sos', wertCheck: 'regeln', gut: 'kompass', checkin: 'kompass', bereiche: 'mehr', situationen: 'mehr', erinnerung: 'mehr' }[v] || v;
   document.body.classList.toggle('krise', v === 'sos' || v === 'skill');
   $$('#nav button').forEach(function (b) { b.classList.toggle('aktiv', b.dataset.nav === navZiel); });
   if (NACH[v]) NACH[v](route.param);
@@ -2382,6 +2382,308 @@ function anspZiehen() {
   r.addEventListener('pointerdown', an); r.addEventListener('touchstart', an, { passive: true });
   r.addEventListener('change', aus); r.addEventListener('pointerup', aus); r.addEventListener('touchend', aus);
 }
+
+/* =========================================================
+   ACT-Elemente
+   Tagesschritt pro Wert · Wochen-Check mit Werte-Landkarte · Gedanke entschärfen
+   Kompass-Startseite: Tagesmittel, Eintragen per Tipp, Frühwarnzeichen als Stern
+   ========================================================= */
+var ACT_FARBEN = ['#CFAA62', '#7FA3C6', '#B5A2CF', '#8FAE8A', '#C98F7A', '#7FA3A0'];
+var ACT_VORSCHLAG = {
+  'Selbstschutz': ['Eine Aufgabe zurückgeben, die nicht meine ist', 'Pünktlich Feierabend machen', 'Einmal „Das schaffe ich heute nicht“ sagen'],
+  'Klarheit': ['Im Meeting eine Sache klar ansprechen', 'Eine offene Frage per Mail klären', 'Einer Person sagen, was ich mir wünsche'],
+  'Selbstmitgefühl': ['10 Minuten spazieren, ohne Handy', 'Mir abends einen freundlichen Satz sagen', 'Eine Pause machen, bevor ich erschöpft bin']
+};
+var ACT_ALLG = ['Etwas Kleines tun, das zu diesem Wert passt', '5 Minuten bewusst dafür nehmen', 'Einer Person davon erzählen'];
+var ACT_GESCH = ['Die Ich-genüge-nicht-Geschichte', 'Die Alles-geht-schief-Geschichte', 'Die Ich-muss-alles-tragen-Geschichte', 'Die Keiner-mag-mich-Geschichte'];
+var ACT_UE = null;
+var ACT_STERN = '<svg viewBox="0 0 24 24"><path d="M12 1.5l2.1 7.4 7.4 2.1-7.4 2.1L12 20.5l-2.1-7.4-7.4-2.1 7.4-2.1z"/></svg>';
+
+function actWerte() { return D.Werte.slice().sort(nachReihe).slice(0, 6); }
+function actFarbe(w) { var i = actWerte().indexOf(w); return ACT_FARBEN[(i < 0 ? 0 : i) % ACT_FARBEN.length]; }
+function actWf(w) { return ' style="--wf:' + actFarbe(w) + '"'; }
+function actVorschlaege(w) { return ACT_VORSCHLAG[w.name] || ACT_ALLG; }
+function actPfeil() { return svg('pfeil').replace('<svg', '<svg class="pfeil"'); }
+/* Tagesschritt: eine Zeile pro Tag und Wert */
+function actSchritt(wid, tag) { tag = tag || heute(); return D.WerteSchritte.find(function (x) { return x.datum === tag && x.wertId === wid && x.text; }); }
+function actSetzeSchritt(wid, text) {
+  var alt = actSchritt(wid);
+  sichere('WerteSchritte', { id: 'ws-' + heute() + '-' + wid, datum: heute(), wertId: wid, text: text, status: alt && alt.text === text ? alt.status : '' });
+}
+/* Woche = Montag als Datum */
+function actWoche(versatz) { var d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * (versatz || 0)); return tagIso(d); }
+function actCheck(wid, woche) { var x = D.WerteCheck.find(function (c) { return c.woche === woche && c.wertId === wid; }); return x && x.wert !== '' ? +x.wert : null; }
+
+/* ---------- Startseite: ein kleiner Schritt pro Wert ---------- */
+function actStartKarte() {
+  var l = actWerte();
+  if (!l.length) return '<div class="block act-karte"><p class="act-unterkopf">Ein kleiner Schritt pro Wert</p><button class="act-z" data-act="nav" data-id="werte" style="--wf:var(--accent)"><span class="act-p">✦</span><span class="txt"><span class="act-n">Noch keine Werte</span><span class="act-t offen">Lege fest, was dir wichtig ist</span></span>' + actPfeil() + '</button></div>';
+  var html = '<div class="block act-karte"><p class="act-unterkopf">Ein kleiner Schritt pro Wert</p>';
+  l.forEach(function (w) {
+    var s = actSchritt(w.id), fertig = s && s.status === 'ja';
+    html += '<button class="act-z" data-act="actWaehle" data-id="' + esc(w.id) + '"' + actWf(w) + '><span class="act-p' + (fertig ? ' fertig' : '') + '">' + (fertig ? svg('haken') : esc(w.name.charAt(0))) + '</span>' +
+      '<span class="txt"><span class="act-n">' + esc(w.name) + '</span><span class="act-t' + (s ? '' : ' offen') + '">' + (s ? esc(s.text) : 'Schritt wählen') + '</span></span>' + actPfeil() + '</button>';
+  });
+  return html + '<div class="act-fuss"><span>Abends abhaken bei „Gut gemacht“</span><button data-act="nav" data-id="wertCheck">Wochen-Check</button></div></div>';
+}
+function actModalSchritt(id) {
+  var w = wert(id); if (!w) return;
+  var s = actSchritt(id), wahl = s ? s.text : '';
+  var vs = actVorschlaege(w);
+  oeffneModal('<h2>Ein kleiner Schritt für ' + esc(w.name) + '</h2><p class="leise">So klein, dass du ihn auch an einem schweren Tag schaffst.</p>' +
+    '<div class="act-wahl">' + vs.map(function (v) { return '<button type="button" class="chip' + (wahl === v ? ' an' : '') + '" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('') + '</div>' +
+    '<div class="feld"><label for="actEigen">Oder eigener Schritt</label><input type="text" id="actEigen" maxlength="120" value="' + (wahl && vs.indexOf(wahl) < 0 ? esc(wahl) : '') + '" placeholder="z. B. Eine Pause nach dem Mittag"></div>' +
+    '<div class="aktionen"><button class="btn primaer" id="actOk">' + svg('haken') + 'Übernehmen</button>' + (s ? '<button class="btn ghost" id="actWeg">Heute keinen Schritt</button>' : '') + '<button class="btn ghost" data-schliessen>Abbrechen</button></div>', function (box) {
+      $$('.act-wahl .chip', box).forEach(function (c) { c.onclick = function () { wahl = c.dataset.v; $('#actEigen', box).value = ''; $$('.act-wahl .chip', box).forEach(function (x) { x.classList.toggle('an', x === c); }); }; });
+      $('#actOk', box).onclick = function () { var e = $('#actEigen', box).value.trim(); if (e) wahl = e; if (wahl) { actSetzeSchritt(id, wahl); toast('Schritt für ' + w.name + ' steht.'); } schliesseModal(); render(true); };
+      var weg = $('#actWeg', box); if (weg) weg.onclick = function () { entferne('WerteSchritte', s.id); schliesseModal(); render(true); };
+    });
+}
+
+/* ---------- Gut gemacht: Werte-Schritte abends abhaken ---------- */
+function actAbendKarte() {
+  var l = actWerte();
+  if (!l.length) return '';
+  var html = '<h3>Deine Werte-Schritte <span class="fw-auto">neu</span></h3><div class="block act-karte">';
+  l.forEach(function (w) {
+    var s = actSchritt(w.id);
+    if (!s) {
+      html += '<button class="act-z" data-act="actWaehle" data-id="' + esc(w.id) + '"' + actWf(w) + '><span class="act-p">' + esc(w.name.charAt(0)) + '</span><span class="txt"><span class="act-n">' + esc(w.name) + '</span><span class="act-t offen">Heute kein Schritt. Das ist in Ordnung.</span></span>' + actPfeil() + '</button>';
+      return;
+    }
+    var a = s.status || '';
+    var k = function (v, t) { return '<button class="' + (a === v ? 'an' + (v === 'ja' ? ' ja' : '') : '') + '" data-act="actAbend" data-id="' + esc(w.id) + '" data-v="' + v + '">' + t + '</button>'; };
+    html += '<div class="act-hak"' + actWf(w) + '><p><span class="act-n">' + esc(w.name) + '</span>' + esc(s.text) + '</p><div class="segment">' + k('ja', 'Geschafft') + k('teils', 'Ein Stück') + k('nein', 'Heute nicht') + '</div></div>';
+  });
+  return html + '<p class="act-hinweis">„Heute nicht“ ist kein Fehler. Du siehst es nur im Rückblick.</p></div>';
+}
+
+/* ---------- SOS: Gedanke entschärfen ---------- */
+function actSosKnopf() {
+  return '<button class="act-sos" data-act="actStart"><span class="sy"><svg viewBox="0 0 24 24"><path d="M4 12h3"/><path d="M17 12h3"/><path d="M8 8.5c1.2-2 2.5-3 4-3s2.8 1 4 3"/><path d="M8 15.5c1.2 2 2.5 3 4 3s2.8-1 4-3"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></span>' +
+    '<span><b>Gedanke entschärfen</b><small>Ein Gedanke hält dich fest? In 5 kleinen Schritten bekommst du Abstand.</small></span>' + actPfeil() + '</button>';
+}
+function actOhnePunkt(t) { return String(t || '').trim().replace(/[.!?…]+$/, ''); }
+VIEWS.entschaerfen = function (_, setTitel) {
+  setTitel('Gedanke entschärfen');
+  if (!ACT_UE) ACT_UE = { s: 1, text: '', vor: 7, nach: 5, abstand: 0, geschichte: '', danke: false, wert: '' };
+  var u = ACT_UE, n = u.s, g = esc(actOhnePunkt(u.text) || '…');
+  var h = '<div class="act-ue"><div class="act-punkte">' + [1, 2, 3, 4, 5].map(function (i) { return '<i class="' + (i <= n ? 'an' : '') + '"></i>'; }).join('') + '</div>';
+  if (n === 1) {
+    h += '<p class="act-schritt">Schritt 1 von 5 · Bemerken</p><h2>Welcher Gedanke hält dich gerade fest?</h2><p class="leise">Schreib ihn so auf, wie er in deinem Kopf klingt. Kurz reicht.</p>' +
+      '<textarea id="actText" rows="3" maxlength="300" aria-label="Dein Gedanke" placeholder="z. B. Ich mache sowieso alles falsch.">' + esc(u.text) + '</textarea>' +
+      '<div class="block act-halt"><label for="actVor">Wie fest hält er dich? <b id="actVorZ">' + u.vor + '</b></label><input type="range" id="actVor" min="0" max="10" value="' + u.vor + '"><div class="skala"><span>0 kaum</span><span>10 ganz fest</span></div></div>' +
+      '<button class="btn primaer voll" data-act="actUe" data-v="weiter">Weiter</button>';
+  } else if (n === 2) {
+    var st = u.abstand;
+    var rahmen = st === 0 ? 'Dein Gedanke' : st === 1 ? 'Ich habe den Gedanken:' : 'Ich merke, dass ich den Gedanken habe:';
+    h += '<p class="act-schritt">Schritt 2 von 5 · Abstand</p><h2>Sag ihn anders</h2><p class="leise">Der Gedanke bleibt gleich. Du stellst ihm nur einen Satz voran. So wird er ein Gedanke und keine Tatsache.</p>' +
+      '<div class="act-gedanke" data-stufe="' + st + '"><div><span class="rahmen">' + rahmen + '</span><q>' + g + '</q></div></div>' +
+      (st < 2 ? '<button class="btn voll" style="margin-bottom:10px" data-act="actUe" data-v="abstand">' + (st === 0 ? '„Ich habe den Gedanken …“ davorsetzen' : '„Ich merke, dass …“ davorsetzen') + '</button>' :
+        '<div class="act-kasten"><b>Sprich es halblaut</b>Lies den ganzen Satz einmal langsam. Merkst du, ob sich etwas verändert?</div><button class="btn primaer voll" data-act="actUe" data-v="weiter">Weiter</button>');
+  } else if (n === 3) {
+    h += '<p class="act-schritt">Schritt 3 von 5 · Benennen</p><h2>Gib der Geschichte einen Namen</h2><p class="leise">Viele Gedanken sind alte Geschichten, die der Kopf immer wieder erzählt. Welche ist es?</p>' +
+      '<div class="act-wahl">' + ACT_GESCH.map(function (x) { return '<button class="chip' + (u.geschichte === x ? ' an' : '') + '" data-act="actUe" data-v="gesch" data-g="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+      '<div class="feld"><label for="actEigenG">Oder eigener Name</label><input type="text" id="actEigenG" maxlength="60" placeholder="z. B. Die Chef-Geschichte" value="' + (u.geschichte && ACT_GESCH.indexOf(u.geschichte) < 0 ? esc(u.geschichte) : '') + '"></div>' +
+      (u.geschichte ? '<div class="act-gedanke" style="min-height:120px"><div><span class="rahmen">Ah, da ist sie wieder:</span><span class="gesch">' + esc(u.geschichte) + '</span></div></div>' : '') +
+      '<button class="btn primaer voll" data-act="actUe" data-v="weiter">Weiter</button>';
+  } else if (n === 4) {
+    h += '<p class="act-schritt">Schritt 4 von 5 · Freundlich bleiben</p><h2>Danke, Kopf.</h2><p class="leise">Dein Kopf will dich schützen. Du musst den Gedanken nicht wegmachen. Du musst ihm aber auch nicht folgen.</p>' +
+      '<div class="act-danke"><button data-act="actUe" data-v="danke" class="' + (u.danke ? 'getippt' : '') + '">Danke, Kopf<small>' + (u.danke ? 'Gut. Er darf da sein.' : 'Tippen und leise sagen') + '</small></button></div>' +
+      '<div class="act-kasten"><b>Bild dazu</b>Der Gedanke sitzt hinten im Bus. Er darf mitfahren. Du lenkst.</div>' +
+      '<button class="btn primaer voll" data-act="actUe" data-v="weiter">Weiter</button>';
+  } else {
+    h += '<p class="act-schritt">Schritt 5 von 5 · Wieder handeln</p><h2>Und jetzt?</h2>' +
+      '<div class="block act-halt" style="margin-top:6px"><label for="actNach">Wie fest hält er dich jetzt? <b id="actNachZ">' + u.nach + '</b></label><input type="range" id="actNach" min="0" max="10" value="' + u.nach + '"><div class="skala"><span>0 kaum</span><span>10 ganz fest</span></div></div>' +
+      '<div class="act-vgl"><div class="block"><b>' + u.vor + '</b><small>vorher</small></div><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="block"><b id="actNachV">' + u.nach + '</b><small>jetzt</small></div></div>';
+    var wl = actWerte();
+    if (wl.length) h += '<p class="leise">Auch wenn der Gedanke noch da ist: Was wäre jetzt ein kleiner Schritt zu dem, was dir wichtig ist?</p><div class="act-wahl">' +
+      wl.map(function (w) { var s = actSchritt(w.id), t = s ? s.text : actVorschlaege(w)[0]; return '<button class="chip' + (u.wert === w.id ? ' an' : '') + '" data-act="actUe" data-v="wert" data-id="' + esc(w.id) + '"><span><b>' + esc(w.name) + ':</b> ' + esc(t) + '</span></button>'; }).join('') + '</div>';
+    h += '<button class="btn primaer voll" data-act="actUe" data-v="fertig">' + svg('haken') + 'Fertig</button>' +
+      '<p class="leise klein" style="text-align:center;margin-top:12px">Wenn es gerade zu viel ist: zurück zum SOS, dort findest du Skills und Notfallnummern.</p>';
+  }
+  return h + '</div>';
+};
+NACH.entschaerfen = function () {
+  var u = ACT_UE; if (!u) return;
+  var t = $('#actText'); if (t) t.addEventListener('input', function () { u.text = t.value; });
+  var e = $('#actEigenG'); if (e) e.addEventListener('change', function () { if (e.value.trim()) { u.geschichte = e.value.trim(); render(true); } });
+  var v = $('#actVor'); if (v) v.addEventListener('input', function () { u.vor = +v.value; $('#actVorZ').textContent = v.value; });
+  var nn = $('#actNach'); if (nn) nn.addEventListener('input', function () { u.nach = +nn.value; $('#actNachZ').textContent = nn.value; $('#actNachV').textContent = nn.value; });
+};
+AKT.actStart = function () { ACT_UE = null; geh('entschaerfen'); };
+AKT.actUe = function (d) {
+  var u = ACT_UE; if (!u) return;
+  var e = $('#actEigenG'); if (e && e.value.trim() && d.v !== 'gesch') u.geschichte = e.value.trim();
+  var t = $('#actText'); if (t) u.text = t.value;
+  var nachOben = false;
+  if (d.v === 'weiter') {
+    if (u.s === 1 && !u.text.trim()) { toast('Schreib den Gedanken kurz auf.'); if (t) t.focus(); return; }
+    u.s = Math.min(5, u.s + 1); nachOben = true;
+  }
+  if (d.v === 'abstand') u.abstand = Math.min(2, u.abstand + 1);
+  if (d.v === 'gesch') u.geschichte = d.g;
+  if (d.v === 'danke') u.danke = true;
+  if (d.v === 'wert') u.wert = u.wert === d.id ? '' : d.id;
+  if (d.v === 'fertig') {
+    sichere('Entschaerft', { id: '', datum: new Date().toISOString(), gedanke: u.text.trim(), geschichte: u.geschichte, vorher: u.vor, nachher: u.nach, wertId: u.wert });
+    var w = u.wert ? wert(u.wert) : null;
+    if (w && !actSchritt(w.id)) actSetzeSchritt(w.id, actVorschlaege(w)[0]);
+    ACT_UE = null;
+    zurueck();
+    toast(w ? 'Gut gemacht. Dein Schritt für ' + w.name + ' steht auf der Startseite.' : 'Gut gemacht. Im Rückblick siehst du es.');
+    return;
+  }
+  render(true);
+  if (nachOben) window.scrollTo(0, 0);
+};
+
+/* ---------- Werte: Wochen-Check ---------- */
+VIEWS.wertCheck = function (_, setTitel) {
+  setTitel('Wochen-Check');
+  var l = actWerte();
+  if (!l.length) return '<h2>Wochen-Check</h2>' + leer('Noch keine Werte notiert.', 'Lege zuerst fest, was dir wichtig ist. Dann kannst du hier jede Woche einschätzen, wie sehr du danach gelebt hast.', '<button class="btn primaer" data-act="nav" data-id="werte">Zu meinen Werten</button>');
+  var html = '<h2>Wie sehr hast du diese Woche nach deinen Werten gelebt?</h2><p class="leise">Einmal pro Woche, ehrlich und nicht streng. Es gibt keine richtige Zahl.</p>';
+  html += l.map(function (w) {
+    var v = actCheck(w.id, actWoche(0)); if (v == null) v = actCheck(w.id, actWoche(-1)); if (v == null) v = 5;
+    return '<div class="block act-check"' + actWf(w) + '><div class="kopf"><span class="act-p">' + esc(w.name.charAt(0)) + '</span><div><strong>' + esc(w.name) + '</strong>' + (w.beschreibung ? '<small>' + esc(w.beschreibung) + '</small>' : '') + '</div><span class="act-zahl" id="actZ-' + esc(w.id) + '">' + v + '</span></div>' +
+      '<input type="range" min="0" max="10" value="' + v + '" data-actcheck="' + esc(w.id) + '" aria-label="' + esc(w.name) + ', 0 bis 10"><div class="skala"><span>0 gar nicht</span><span>10 voll und ganz</span></div></div>';
+  }).join('');
+  return html + '<div class="aktionen"><button class="btn primaer" data-act="actCheckOk">' + svg('haken') + 'Speichern und Landkarte ansehen</button></div>';
+};
+NACH.wertCheck = function () {
+  $$('[data-actcheck]').forEach(function (r) { r.addEventListener('input', function () { $('#actZ-' + r.dataset.actcheck).textContent = r.value; }); });
+};
+AKT.actCheckOk = function () {
+  var wo = actWoche(0);
+  $$('[data-actcheck]').forEach(function (r) { sichere('WerteCheck', { id: 'wc-' + wo + '-' + r.dataset.actcheck, woche: wo, wertId: r.dataset.actcheck, wert: +r.value }); });
+  RB.tab = 'woche'; toast('Gespeichert.'); geh('rueckblick');
+  setTimeout(function () { var el = $('#actLandkarte'); if (el) el.scrollIntoView({ block: 'start' }); }, 50);
+};
+AKT.actWaehle = function (d) { actModalSchritt(d.id); };
+AKT.actAbend = function (d) {
+  var s = actSchritt(d.id); if (!s) return;
+  var neu = s.status === d.v ? '' : d.v;
+  sichere('WerteSchritte', { id: s.id, datum: s.datum, wertId: s.wertId, text: s.text, status: neu });
+  if (neu === 'ja') toast('Schön. Das zählt für ' + (wert(d.id) || {}).name + '.');
+  render(true);
+};
+
+/* ---------- Rückblick: Werte-Landkarte + Gedanken entschärft ---------- */
+function actLandkarte() {
+  var l = actWerte(); if (!l.length) return '';
+  var wo = actWoche(0), vwo = actWoche(-1), tage = letzteTage(7);
+  var html = '<h3 id="actLandkarte">Werte-Landkarte <span class="fw-auto">neu</span></h3><div class="block" style="padding:16px 18px">';
+  var gecheckt = l.filter(function (w) { return actCheck(w.id, wo) != null; });
+  var tief = null, hoch = null;
+  l.forEach(function (w) {
+    var n = actCheck(w.id, wo), v = actCheck(w.id, vwo);
+    var st = tage.map(function (t) { var s = actSchritt(w.id, t); return s ? (s.status === 'ja' || s.status === 'teils' ? s.status : '') : ''; });
+    var ja = st.filter(function (t) { return t === 'ja'; }).length, teils = st.filter(function (t) { return t === 'teils'; }).length;
+    var kopf = n == null ? '<span>noch nicht eingeschätzt</span>' : '<span><em>' + n + '</em> von 10' + (v == null ? '' : ' · ' + (n - v ? (n - v > 0 ? '+' : '') + (n - v) + ' zur Vorwoche' : 'wie Vorwoche')) + '</span>';
+    if (n != null) { if (!tief || n < actCheck(tief.id, wo)) tief = w; if (!hoch || n > actCheck(hoch.id, wo)) hoch = w; }
+    var spur = '';
+    if (n != null) {
+      var lo = v == null ? n : Math.min(n, v), hi = v == null ? n : Math.max(n, v);
+      spur = '<div class="act-spur" role="img" aria-label="' + esc(w.name) + ': diese Woche ' + n + (v == null ? '' : ', Vorwoche ' + v) + '">' + (v == null ? '' : '<span class="st" style="left:' + lo * 10 + '%;width:' + (hi - lo) * 10 + '%"></span><span class="vh" style="left:' + v * 10 + '%"></span>') + '<span class="jz" style="left:' + n * 10 + '%">' + ACT_STERN + '</span></div>';
+    }
+    html += '<div class="act-lk"' + actWf(w) + '><div class="act-lk-k"><b>' + esc(w.name) + '</b>' + kopf + '</div>' + spur +
+      '<div class="act-tage">' + st.map(function (t) { return '<i class="' + t + '"></i>'; }).join('') + '</div>' +
+      '<div class="act-meta"><span>vor 6 Tagen</span><span>Schritte: ' + ja + ' geschafft' + (teils ? ', ' + teils + ' ein Stück' : '') + '</span><span>heute</span></div></div>';
+  });
+  html += '<div class="act-leg"><span><i class="k1"></i>Vorwoche</span><span>' + ACT_STERN + 'Diese Woche</span><span>Balken: Tagesschritte</span></div>';
+  if (hoch && tief && hoch !== tief) html += '<div class="act-tipp">Am meisten gelebt: <b>' + esc(hoch.name) + '</b>. Am wenigsten: <b>' + esc(tief.name) + '</b>. Magst du für ' + esc(tief.name) + ' einen kleinen Schritt planen?</div><div class="aktionen" style="margin-top:12px"><button class="btn ghost voll" data-act="actWaehle" data-id="' + esc(tief.id) + '">Schritt für ' + esc(tief.name) + ' wählen</button></div>';
+  html += '<div class="aktionen" style="margin-top:8px"><button class="btn ' + (gecheckt.length ? 'ghost' : 'primaer') + ' voll" data-act="nav" data-id="wertCheck">' + (gecheckt.length ? 'Wochen-Check ändern' : 'Wochen-Check machen') + '</button></div>';
+  return html + '</div>';
+}
+function actEntschKarte() {
+  var set = {}; letzteTage(7).forEach(function (t) { set[t] = 1; });
+  var l = D.Entschaerft.filter(function (x) { return set[tagIso(new Date(x.datum))]; });
+  if (!l.length) return '';
+  var z = {}; l.forEach(function (x) { var g = x.geschichte || 'Ohne Namen'; z[g] = (z[g] || 0) + 1; });
+  return '<h3>Gedanken entschärft <span class="fw-auto">neu</span></h3><div class="block" style="padding:16px 18px"><p style="margin:0">Diese Woche <b>' + l.length + '-mal</b>. Diese Geschichten kamen vor:</p><div class="act-gesch">' +
+    Object.keys(z).sort(function (a, b) { return z[b] - z[a]; }).map(function (g) { return '<span class="chip klein">' + esc(g) + ' · ' + z[g] + '×</span>'; }).join('') +
+    '</div><p class="leise klein" style="margin:10px 0 0">Wenn du eine Geschichte erkennst, hat sie weniger Macht.</p></div>';
+}
+
+/* ---------- Startseite: Tagesmittel, Eintragen per Tipp, Frühwarnzeichen als Stern ---------- */
+function actHeuteAnsp() {
+  var t = heute();
+  return anspLog().filter(function (x) { return tagIso(new Date(x.datum)) === t; }).map(function (x) { return +x.vorher; });
+}
+function actFwStern() {
+  if (!D.Fruehwarnzeichen.length) {
+    return '<button class="schnell-k act-fw" data-act="fwOeffne" data-id="zeichen" data-s="stabil" style="--int:0;--dur:6s" aria-label="Frühwarnzeichen einrichten">' +
+      '<span class="ring"><svg class="fw-stern" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M20 3l3.2 13.8L37 20l-13.8 3.2L20 37l-3.2-13.8L3 20l13.8-3.2z"/></svg></span>' +
+      '<span class="t">Frühwarn&shy;zeichen</span><small>Einrichten</small></button>';
+  }
+  var b = fwBewertung(), st = FW_STUFE[b.s] || { t: b.s };
+  var int = b.s === 'handeln' ? 1 : Math.max(0, Math.min(1, b.sum / FWG.handeln));
+  var dur = (6 - 4 * int).toFixed(1);
+  return '<button class="schnell-k act-fw" data-act="fwOeffne" data-id="stand" data-s="' + b.s + '" style="--int:' + int.toFixed(2) + ';--dur:' + dur + 's" aria-label="Frühwarnzeichen: ' + esc(st.t) + ', ' + b.sum + ' Punkte">' +
+    '<span class="ring"><svg class="fw-stern" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M20 3l3.2 13.8L37 20l-13.8 3.2L20 37l-3.2-13.8L3 20l13.8-3.2z"/></svg></span>' +
+    '<span class="t">Frühwarn&shy;zeichen</span><small>' + esc(st.t) + '</small></button>';
+}
+AKT.actAnspAuf = function () {
+  var v = TRACK.v == null ? 4 : TRACK.v;
+  oeffneModal('<div class="act-ansp-modal"><h2>Wie angespannt bist du gerade?</h2><div class="act-gross" id="actMZ" style="color:' + ANSP_FARBE[v] + '">' + v + '</div><div class="act-wort" id="actMW">' + WORT[v] + '</div>' +
+    '<input type="range" id="actMRegler" min="0" max="10" value="' + v + '" aria-label="Anspannung von 0 bis 10"><div class="skala"><span>0 ruhig</span><span>10 am Limit</span></div>' +
+    '<input type="text" id="actMNotiz" maxlength="200" placeholder="Notiz: Was ist gerade los? (optional)" value="' + esc(TRACK.notiz || '') + '">' +
+    '<div class="aktionen"><button class="btn primaer" id="actMOk">' + svg('haken') + 'Eintragen</button><button class="btn ghost" data-schliessen>Abbrechen</button></div>' +
+    '<details class="act-tv"><summary>Verlauf heute</summary>' + tagesVerlauf() + '</details></div>', function (box) {
+      var r = $('#actMRegler', box);
+      r.addEventListener('input', function () { var x = +r.value; TRACK.v = x; $('#actMZ', box).textContent = x; $('#actMZ', box).style.color = ANSP_FARBE[x]; $('#actMW', box).textContent = WORT[x]; });
+      $('#actMNotiz', box).addEventListener('input', function (e) { TRACK.notiz = e.target.value; });
+      $('#actMOk', box).onclick = function () { TRACK.v = +r.value; schliesseModal(); AKT.anspEintragen(); };
+    });
+};
+document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.act === 'actAnspAuf') { e.preventDefault(); AKT.actAnspAuf(); } });
+NACH.kompass = function () {};
+
+/* ---------- Einhängen in die bestehenden Seiten ---------- */
+(function () {
+  var kompass = VIEWS.kompass;
+  VIEWS.kompass = function () {
+    var h = kompass.apply(this, arguments);
+    var iHero = h.indexOf('<div class="hero schnell">'), fw = fwStartKarte(), iFw = h.indexOf(fw), iAnker = h.indexOf('<div class="anker"');
+    if (iHero < 0 || iFw < 0) return h + actStartKarte();
+    var kopf = h.slice(0, iHero), ansp = h.slice(iHero, iFw), anker = iAnker > -1 ? h.slice(iAnker) : '';
+    var iTrack = ansp.indexOf('<div class="block ansptrack">');
+    var hero = iTrack > -1 ? ansp.slice(0, iTrack) : ansp;
+    var wh = actHeuteAnsp(), mt = mittel(wh), mr = mt == null ? 0 : Math.round(mt);
+    var alt = roseAnspannung(TRACK.v);
+    if (hero.indexOf(alt) > -1) hero = hero.replace(alt, roseAnspannung(mr));
+    hero = hero.replace(/<div class="anspmitte">[\s\S]*?<\/small><\/div>/, '<div class="anspmitte"><span id="anspWert" style="color:' + (mt == null ? 'var(--muted)' : ANSP_FARBE[mr]) + '">' + (mt == null ? '–' : mr) + '</span><small id="anspWort">' + (mt == null ? 'heute noch nichts' : WORT[mr]) + '</small></div>');
+    var iL = hero.indexOf('<div class="schnell-stapel">'), iE = iL > -1 ? hero.indexOf('</small></button>', iL) : -1;
+    if (iE > -1) { iE += '</small></button>'.length; hero = hero.slice(0, iE) + actFwStern() + hero.slice(iE); }
+    hero = hero.replace('<div class="hero-k">', '<div class="hero-k act-tipp" data-act="actAnspAuf" role="button" tabindex="0" aria-label="Anspannung eintragen">');
+    var richtung = '<h3>Richtung für heute</h3><div class="act-richtung">' + actStartKarte() + anker + '</div>';
+    return kopf + hero + '<p class="act-tipp-hint">Kompass antippen, um deine Anspannung einzutragen</p>' + (iE > -1 ? '' : fw) + richtung;
+  };
+  var gut = VIEWS.gut;
+  VIEWS.gut = function () {
+    var h = gut.apply(this, arguments), m = '<h3>Das hast du schon geschafft</h3>', i = h.indexOf(m);
+    return i > -1 ? h.slice(0, i) + actAbendKarte() + h.slice(i) : h + actAbendKarte();
+  };
+  var sos = VIEWS.sos;
+  VIEWS.sos = function () {
+    var h = sos.apply(this, arguments), m = '<button style="margin-top:16px" class="krise-disk', i = h.indexOf(m);
+    return i > -1 ? h.slice(0, i) + actSosKnopf() + h.slice(i) : actSosKnopf() + h;
+  };
+  var werte = VIEWS.werte;
+  VIEWS.werte = function () {
+    var h = werte.apply(this, arguments), k = nordsternKopf();
+    if (!D.Werte.length) return h;
+    var karte = '<button class="block dankkarte" data-act="nav" data-id="wertCheck" style="margin-bottom:18px"><span class="sym" style="--c:#C9A45C">' + ikon('kompass') + '</span><span class="txt"><strong>Wochen-Check</strong><small>Wie sehr hast du diese Woche nach deinen Werten gelebt?</small></span>' + actPfeil() + '</button>';
+    return h.indexOf(k) > -1 ? h.replace(k, k + karte) : karte + h;
+  };
+  var woche = VIEWS.woche;
+  VIEWS.woche = function () {
+    var h = woche.apply(this, arguments), m = '<h3>Anspannung pro Tag</h3>', i = h.indexOf(m);
+    return i > -1 ? h.slice(0, i) + actLandkarte() + actEntschKarte() + h.slice(i) : h + actLandkarte() + actEntschKarte();
+  };
+})();
+
 
 setzeTheme(ls('lk_theme') || 'nacht');
 var c = ls('lk_daten');

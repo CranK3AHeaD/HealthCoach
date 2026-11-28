@@ -28,10 +28,13 @@ const SCHEMA = {
   CheckIns:    ['id', 'datum', 'art', 'schlaf', 'energie', 'stimmung', 'tag', 'notiz'],
   Fruehwarnzeichen: ['id', 'name', 'kategorie', 'woran', 'gewicht', 'alarm', 'hilfe', 'skill', 'auto', 'reihenfolge'],
   FwEintraege: ['id', 'datum', 'zeichen'],
-  FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr']
+  FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr'],
+  WerteSchritte: ['id', 'datum', 'wertId', 'text', 'status'],
+  WerteCheck:  ['id', 'woche', 'wertId', 'wert'],
+  Entschaerft: ['id', 'datum', 'gedanke', 'geschichte', 'vorher', 'nachher', 'wertId']
 };
 
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 const ZIELE = ['kompass', 'sos', 'dank', 'woche', 'rueckblick', 'checkin', 'fwz', 'gut'];
 
