@@ -88,9 +88,10 @@ function istBesitzer_() {
 }
 
 function zugang_(k) {
-  if (istBesitzer_()) return true;
+  // Zuerst der Schlüssel (eine schnelle Abfrage), erst dann die langsamere Anmelde-Prüfung.
   const soll = PropertiesService.getScriptProperties().getProperty('APP_SCHLUESSEL');
-  return !!soll && typeof k === 'string' && k.length === soll.length && k === soll;
+  if (!!soll && typeof k === 'string' && k.length === soll.length && k === soll) return true;
+  return istBesitzer_();
 }
 
 /** Einziger Eingang für die App im Browser: prüft den Schlüssel und ruft dann die Funktion auf. */
@@ -164,11 +165,29 @@ function include_(name) {
 
 /* ---------- Öffentliche Funktionen (vom Browser aufgerufen) ---------- */
 
-function ladeAlles_() {
+/* Schnell laden: alle Tabellenblätter mit einem Aufruf holen und jedes Blatt in einem Stück lesen.
+   Die Einrichtung (fehlende Blätter oder Spalten ergänzen) läuft nur, wenn wirklich etwas fehlt,
+   statt bei jedem Start alle Blätter einzeln zu prüfen. */
+function ladeAlles_(nochmal) {
   const ss = db_();
-  richteEin_(ss);
+  const blaetter = {};
+  ss.getSheets().forEach(function (sh) { blaetter[sh.getName()] = sh; });
   const daten = { sheetUrl: ss.getUrl() };
-  Object.keys(SCHEMA).forEach(function (t) { daten[t] = lies_(ss, t); });
+  let fehlt = false;
+  Object.keys(SCHEMA).forEach(function (t) {
+    const sh = blaetter[t];
+    if (!sh) { fehlt = true; daten[t] = []; return; }
+    const werte = sh.getDataRange().getValues();
+    const kopf = (werte.shift() || []).map(String);
+    if (SCHEMA[t].some(function (c) { return kopf.indexOf(c) === -1; })) fehlt = true;
+    daten[t] = zeilen_(t, kopf, werte);
+  });
+  if (fehlt && !nochmal) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try { richteEin_(ss); } finally { lock.releaseLock(); }
+    return ladeAlles_(true);
+  }
   return daten;
 }
 
@@ -420,13 +439,19 @@ function lies_(ss, tabelle) {
   const breite = sh.getLastColumn();
   const werte = sh.getRange(1, 1, last, breite).getValues();
   const kopf = werte.shift().map(String);
+  return zeilen_(tabelle, kopf, werte);
+}
+
+/** Wandelt gelesene Zeilen in Objekte mit den Spalten aus SCHEMA um. */
+function zeilen_(tabelle, kopf, werte) {
+  const spalten = SCHEMA[tabelle];
+  const pos = spalten.map(function (c) { return kopf.indexOf(c); });
   return werte
     .filter(function (r) { return r[0] !== '' && r[0] != null; })
     .map(function (r) {
       const o = {};
-      SCHEMA[tabelle].forEach(function (c) {
-        const i = kopf.indexOf(c);
-        let v = i > -1 ? r[i] : '';
+      spalten.forEach(function (c, j) {
+        let v = pos[j] > -1 ? r[pos[j]] : '';
         if (v instanceof Date) v = v.toISOString();
         o[c] = v == null ? '' : String(v);
       });
