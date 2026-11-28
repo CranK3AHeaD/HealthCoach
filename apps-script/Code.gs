@@ -98,7 +98,7 @@ function api(k, fn, args) {
   if (!zugang_(k)) throw new Error('Kein Zugang. Öffne die App über deinen Home-Bildschirm-Link.');
   const ERLAUBT = {
     ladeAlles: ladeAlles_, speichere: speichere_, loesche: loesche_, ki: ki_,
-    speichereErinnerung: speichereErinnerung_, testErinnerung: testErinnerung_, linkOhneBanner: linkOhneBanner
+    speichereErinnerung: speichereErinnerung_, testErinnerung: testErinnerung_, linkOhneBanner: linkOhneBanner_
   };
   if (!Object.prototype.hasOwnProperty.call(ERLAUBT, fn)) throw new Error('Unbekannte Funktion');
   return ERLAUBT[fn].apply(null, Array.isArray(args) ? args : []);
@@ -123,15 +123,42 @@ function huellenLink_() {
   return APP.huelle + '?a=' + id + '&k=' + schluessel_();
 }
 
+/* Wichtig: Jede Funktion ohne Unterstrich am Ende kann jeder Besucher der Web-App direkt
+   aus dem Browser aufrufen (google.script.run), am Schlüssel vorbei. Darum prüfen alle
+   Funktionen für den Editor zuerst, ob du selbst sie ausführst. */
+
+function nurBesitzer_() {
+  if (!istBesitzer_()) throw new Error('Nur im Editor');
+}
+
 /** Im Editor ausführen: Der Link für den Home-Bildschirm ohne Google-Banner steht dann im Ausführungsprotokoll. */
 function linkOhneBanner() {
-  const link = huellenLink_();
-  PropertiesService.getScriptProperties().setProperty('HUELLE_AKTIV', 'ja');
+  nurBesitzer_();
+  const link = linkOhneBanner_();
   Logger.log('Dein Link ohne Banner (öffne ihn auf dem Handy und lege ihn auf den Home-Bildschirm):\n' + link);
   return link;
 }
 
-function include(name) {
+/** Aufruf aus der App (über api, also nur mit Schlüssel). */
+function linkOhneBanner_() {
+  const link = huellenLink_();
+  PropertiesService.getScriptProperties().setProperty('HUELLE_AKTIV', 'ja');
+  return link;
+}
+
+/** Im Editor ausführen: Erzeugt einen neuen Schlüssel. Alte Links (Home-Bildschirm, Mails) gehen danach nicht mehr.
+    Den neuen Link ohne Banner zeigt das Ausführungsprotokoll. */
+function schluesselErneuern() {
+  nurBesitzer_();
+  PropertiesService.getScriptProperties().deleteProperty('APP_SCHLUESSEL');
+  schluessel_();
+  let link = '';
+  try { link = linkOhneBanner_(); } catch (err) { link = '(Link ohne Banner noch nicht eingerichtet: ' + err.message + ')'; }
+  Logger.log('Neuer Schlüssel ist aktiv. Dein neuer Link:\n' + link);
+  return link;
+}
+
+function include_(name) {
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
 
@@ -242,7 +269,7 @@ function ki_(prompt) {
 
 /** Im Editor ausführen, um die KI zu prüfen. Das Ergebnis steht im Ausführungsprotokoll. */
 function testeKI() {
-  if (!istBesitzer_()) throw new Error('Nur im Editor');
+  nurBesitzer_();
   const r = ki_('Antworte nur mit JSON: {"antwort": "Die KI funktioniert."}');
   Logger.log(JSON.stringify(r));
 }
@@ -445,6 +472,7 @@ function fuegeHinzu_(ss, tabelle, objekte) {
 
 /** Optional: im Editor ausführen, um das Daten-Sheet anzulegen und den Link zu sehen. */
 function einrichten() {
+  nurBesitzer_();
   const ss = db_();
   richteEin_(ss);
   Logger.log('Dein Daten-Sheet: ' + ss.getUrl());
