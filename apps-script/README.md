@@ -1,6 +1,6 @@
 # Lebenskompass mit SOS (Google Apps Script)
 
-Dieselbe App wie die Supabase-PWA im Hauptverzeichnis (siehe [README](../README.md)), aber als Apps-Script-Web-App mit Google Sheet als Datenbasis.
+Die App läuft als Google-Apps-Script-Web-App mit einem Google Sheet als Datenbasis. Die frühere Supabase-Variante ist entfernt (steht noch in der Git-Historie und im Branch `app-v1`).
 
 ## Einrichtung im bestehenden Lebenskompass-Projekt
 1. Das Apps-Script-Projekt des Lebenskompass öffnen.
