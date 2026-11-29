@@ -5,11 +5,15 @@
 /* =========================================================
    Frühwarnzeichen
    Daten: Tabellenblätter „Fruehwarnzeichen“ (deine Zeichen) und
-   „FwEintraege“ (eine Zeile pro Tag mit den angetippten Zeichen).
+   „FwEintraege“ (eine Zeile pro Tag mit den angetippten Zeichen und, in der
+   Spalte „staerke“, wie stark jedes Zeichen war: „fw-schlaf:4,fw-gereizt:2“).
    Grenzen und Kontakte stehen im Tabellenblatt „FwEinstellungen“ (eine Zeile).
    ========================================================= */
 var FW_KAT = [['schlaf', 'Schlaf'], ['stimmung', 'Stimmung'], ['gedanken', 'Gedanken'], ['verhalten', 'Verhalten'], ['koerper', 'Körper']];
 var FW_GEW = { 1: 'leicht', 2: 'mittel', 3: 'stark' };
+/* Wie stark war das Zeichen heute? 1 bis 5. Ohne Angabe zählt 3, dann bleiben die Punkte wie bisher. */
+var FW_ST = ['kaum', 'leicht', 'mittel', 'deutlich', 'sehr stark'];
+var FW_ST_STD = 3;
 var FW_AUTO = {
   schlaf: 'Morgen-Check-in: Schlaf „schlecht“ oder schlechter',
   anspannung: 'Dein Tag: Anspannung über 6'
@@ -83,6 +87,22 @@ function fwSpeichereZ(z) {
 }
 function fwEintrag(tag) { return D.FwEintraege.find(function (x) { return x.datum === tag; }); }
 function fwManuell(tag) { var e = fwEintrag(tag); return e ? ids(e.zeichen) : []; }
+/* Eingetragene Stärken eines Tages als { id: 1-5 } */
+function fwStaerken(tag) {
+  var e = fwEintrag(tag), o = {};
+  String((e && e.staerke) || '').split(',').forEach(function (p) {
+    var i = p.lastIndexOf(':'), v = +p.slice(i + 1);
+    if (i > 0 && v >= 1 && v <= 5) o[p.slice(0, i).trim()] = v;
+  });
+  return o;
+}
+/* Stärke, die die App bei automatisch erkannten Zeichen selbst ableitet */
+function fwAutoStaerke(z, tag) {
+  var C = fwC();
+  if (z.auto === 'schlaf') return C.schlaf[tag] <= 1 ? 5 : 4;
+  if (z.auto === 'anspannung') { var a = C.maxA[tag]; return a >= 9 ? 5 : a >= 8 ? 4 : 3; }
+  return FW_ST_STD;
+}
 /* Zeichen, die die App selbst aus Check-ins und Anspannung erkennt */
 function fwAuto(tag) {
   var C = fwC(), aus = [];
@@ -93,29 +113,52 @@ function fwAuto(tag) {
   return aus;
 }
 function fwAmTag(tag) {
-  var m = fwManuell(tag), a = fwAuto(tag);
-  return m.concat(a.filter(function (id) { return m.indexOf(id) === -1; })).filter(function (id) { return !!fwZ(id); });
+  var m = fwManuell(tag), a = fwAuto(tag), st = fwStaerken(tag);
+  var l = m.concat(a.filter(function (id) { return m.indexOf(id) === -1; })).filter(function (id) { return !!fwZ(id); });
+  /* Stärke hängt direkt an der Tagesliste: l.st[id]; l.eigen sind die selbst eingetragenen */
+  l.st = {};
+  l.forEach(function (id) { l.st[id] = st[id] || (a.indexOf(id) > -1 ? fwAutoStaerke(fwZ(id), tag) : FW_ST_STD); });
+  l.eigen = st;
+  return l;
 }
 function fwHeute() { return fwAmTag(heute()); }
 function fwSetze(id, an) {
-  var l = fwManuell(heute()).filter(function (x) { return x !== id; });
-  if (an) l.push(id);
-  fwSetzeListe(l);
+  var l = fwManuell(heute()).filter(function (x) { return x !== id; }), st = fwStaerken(heute());
+  if (an) l.push(id); else delete st[id];
+  fwSetzeListe(l, st);
 }
-function fwSetzeListe(l) {
+function fwSetzeStaerke(id, v) {
+  var st = fwStaerken(heute()); st[id] = v;
+  fwSetzeListe(fwManuell(heute()), st);
+}
+function fwSetzeListe(l, st) {
   var tag = heute(), e = fwEintrag(tag);
-  sichere('FwEintraege', { id: e ? e.id : 'fw-' + tag, datum: tag, zeichen: l.join(',') });
+  st = st || fwStaerken(tag);
+  sichere('FwEintraege', {
+    id: e ? e.id : 'fw-' + tag, datum: tag, zeichen: l.join(','),
+    staerke: Object.keys(st).map(function (id) { return id + ':' + st[id]; }).join(',')
+  });
 }
-function fwPunkte(l) { return l.reduce(function (s, id) { var z = fwZ(id); return s + (z ? z.g : 0); }, 0); }
+/* Punkte: Gewicht mal Stärke geteilt durch 3. Bei Stärke 3 bleibt alles wie bisher (leicht 1, mittel 2, stark 3). */
+function fwPunkteZ(id, s) { var z = fwZ(id); return z ? z.g * (s || FW_ST_STD) / FW_ST_STD : 0; }
+function fwPunkte(l) { return l.reduce(function (s, id) { return s + fwPunkteZ(id, l.st && l.st[id]); }, 0); }
+function fwRund(p) { return Math.round(p); }
+function fwKomma(p) { return String(Math.round(p * 10) / 10).replace('.', ','); }
 function fwTage() { return fwC().tage; }
 function fwBewertung(i, t) {
   t = t || fwTage(); if (i == null) i = t.length - 1;
   var sum = 0; for (var k = Math.max(0, i - FWG.tage + 1); k <= i; k++) sum += fwPunkte(t[k]);
   var alarm = t[i].some(function (id) { var z = fwZ(id); return z && z.alarm; });
-  var serie = null;
-  if (i >= 2) t[i].forEach(function (id) { if (!serie && t[i - 1].indexOf(id) > -1 && t[i - 2].indexOf(id) > -1) serie = id; });
+  var serie = null, stark = null, steigt = null;
+  if (i >= 2) t[i].forEach(function (id) {
+    if (t[i - 1].indexOf(id) === -1 || t[i - 2].indexOf(id) === -1) return;
+    var a = t[i - 2].st[id], b = t[i - 1].st[id], c = t[i].st[id];
+    if (!serie) serie = id;
+    if (!stark && a >= 4 && b >= 4 && c >= 4) stark = id;
+    if (!steigt && a < b && b < c) steigt = id;
+  });
   var s = alarm || sum >= FWG.handeln ? 'handeln' : (sum >= FWG.achtsam || serie) ? 'achtsam' : 'stabil';
-  return { sum: sum, s: s, alarm: alarm, serie: serie };
+  return { sum: fwRund(sum), s: s, alarm: alarm, serie: serie, stark: stark, steigt: steigt };
 }
 /* Reihenfolge innerhalb eines Bereichs ändern (dir: -1 nach oben, 1 nach unten) */
 function fwSchiebe(id, dir) {
@@ -142,6 +185,17 @@ var FW_STUFE = {
 };
 function fwSym(s, gross) { return '<span class="fw-sym' + (gross ? ' gross' : '') + '" data-s="' + s + '"><svg viewBox="0 0 24 24">' + FW_STUFE[s].sym + '</svg></span>'; }
 function fwGewHtml(g) { return '<span class="fw-gew" data-g="' + g + '" aria-label="Gewicht ' + FW_GEW[g] + '"><i></i><i></i><i></i></span>'; }
+/* Die Stärke-Reihe 1 bis 5, im Check und im Abend-Check-in */
+function fwSkala(id, wert, eigen, act, auto) {
+  var wort = FW_ST[wert - 1];
+  return '<div class="fw-st-reihe" data-id="' + esc(id) + '"><div class="fw-st-kopf"><span>Wie stark heute?</span><b>' +
+    (eigen ? wert + ' · ' + wort : auto ? wert + ' · ' + wort + ' <i>automatisch</i>' : '<i>zählt als 3, tipp an</i>') + '</b></div>' +
+    '<div class="ci-skala fw-skala" role="radiogroup" aria-label="Stärke von 1 bis 5">' + [1, 2, 3, 4, 5].map(function (v) {
+      return '<button type="button" role="radio" aria-checked="' + (eigen && wert === v) + '" data-act="' + act + '" data-id="' + esc(id) + '" data-v="' + v + '" class="' +
+        (wert === v ? (eigen ? 'an' : 'vor') : '') + '" aria-label="' + v + ', ' + FW_ST[v - 1] + '"><i style="--s:' + v + '"></i><span>' + v + '</span></button>';
+    }).join('') + '</div><div class="fw-st-enden"><span>kaum</span><span>sehr stark</span></div></div>';
+}
+function fwStBadge(s) { return '<span class="fw-st-badge" data-v="' + s + '" title="Stärke ' + s + ' von 5">' + s + '<small>/5</small></span>'; }
 function fwSkillKnopf(z) {
   var s = z.skill && skill(z.skill);
   return s ? '<button class="fw-skill" data-act="skill" data-id="' + esc(s.id) + '"><i>★</i>Skill: ' + esc(s.titel) + '</button>' : '';
@@ -204,14 +258,16 @@ FW_TAB.stand = function () {
     '<div class="fw-meter"><div class="fw-bar"><span style="width:' + Math.min(100, b.sum / max * 100) + '%"></span><b style="left:' + (FWG.achtsam / max * 100) + '%"></b><b style="left:' + (FWG.handeln / max * 100) + '%"></b></div>' +
     '<div class="fw-leg"><span><b>' + b.sum + ' Punkte</b> in ' + FWG.tage + ' Tagen</span><span>Achtsam ab ' + FWG.achtsam + ', Handeln ab ' + FWG.handeln + '</span></div></div></div>';
   if (b.alarm) html += '<div class="fw-hinweis handeln">' + FW_ICON_WARN + '<span>Heute ist ein Alarmzeichen dabei. Dafür springt die Stufe sofort auf Handeln.</span></div>';
-  if (b.serie) html += '<div class="fw-hinweis">' + FW_ICON_WARN + '<span><b>' + esc(fwZ(b.serie).name) + '</b> ist jetzt den 3. Tag in Folge da.</span></div>';
+  if (b.stark) html += '<div class="fw-hinweis">' + FW_ICON_WARN + '<span><b>' + esc(fwZ(b.stark).name) + '</b> liegt jetzt den 3. Tag in Folge bei 4 oder mehr.</span></div>';
+  else if (b.steigt) html += '<div class="fw-hinweis">' + FW_ICON_WARN + '<span><b>' + esc(fwZ(b.steigt).name) + '</b> wird seit 3 Tagen stärker.</span></div>';
+  else if (b.serie) html += '<div class="fw-hinweis">' + FW_ICON_WARN + '<span><b>' + esc(fwZ(b.serie).name) + '</b> ist jetzt den 3. Tag in Folge da.</span></div>';
   if (b.s === 'handeln') html += '<button class="fw-sos" data-act="fwTab" data-id="plan">Notfallplan öffnen</button>' + nordsternHalt();
   else html += '<div class="fw-reihe"><button class="btn primaer" data-act="fwTab" data-id="plan">Was ich jetzt tue</button><button class="btn" data-act="fwTab" data-id="check">Check ändern</button></div>';
   html += '<h3>Heute erkannt</h3><div class="liste">';
   if (!l.length) html += '<p class="leise">Noch nichts. Im Check tippst du an, was heute da ist.</p>';
   l.forEach(function (id) {
     var z = fwZ(id);
-    html += '<div class="block" style="padding:14px 16px"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span>' + esc(z.name) + (z.auto ? '<span class="fw-auto">automatisch</span>' : '') + '</span>' + fwGewHtml(z.g) + '</div>' +
+    html += '<div class="block" style="padding:14px 16px"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span>' + esc(z.name) + (z.auto ? '<span class="fw-auto">automatisch</span>' : '') + '<span class="fw-meta">' + FW_ST[l.st[id] - 1] + ', ' + fwKomma(fwPunkteZ(id, l.st[id])) + ' Punkte</span></span>' + fwStBadge(l.st[id]) + '</div>' +
       '<div class="fw-hilfe"><b>Das hilft mir</b>' + esc(z.hilfe[0]) + '</div>' + fwSkillKnopf(z) + '</div>';
   });
   return html + '</div>';
@@ -219,7 +275,7 @@ FW_TAB.stand = function () {
 FW_TAB.check = function () {
   if (!D.Fruehwarnzeichen.length) return fwLeer();
   var b = fwBewertung(), heuteL = fwHeute(), autoL = fwAuto(heute());
-  var html = '<p class="leise" style="margin-top:0">Tipp an, was heute da ist. Zeichen mit <span class="fw-auto" style="margin:0">automatisch</span> erkennt die App selbst aus deinen Check-ins und dem Anspannungsband.</p>';
+  var html = '<p class="leise" style="margin-top:0">Tipp an, was heute da ist, und darunter, wie stark es war. Zeichen mit <span class="fw-auto" style="margin:0">automatisch</span> erkennt die App selbst aus deinen Check-ins und dem Anspannungsband.</p>';
   FW_KAT.forEach(function (k) {
     var zs = fwListe().filter(function (z) { return z.kat === k[0]; });
     if (!zs.length) return;
@@ -228,11 +284,12 @@ FW_TAB.check = function () {
       var an = heuteL.indexOf(z.id) > -1, auto = autoL.indexOf(z.id) > -1;
       html += '<button class="fw-z' + (an ? ' an' : '') + '" data-act="fwToggle" data-id="' + esc(z.id) + '" aria-pressed="' + an + '"><span class="fw-haken">' + svg('haken') + '</span>' +
         '<span>' + esc(z.name) + '<span class="fw-meta">' + FW_GEW[z.g] + (z.auto ? (auto ? ' · heute automatisch erkannt' : ' · wird automatisch erkannt') : '') + (z.alarm ? ' · <span class="fw-alarm">Alarmzeichen</span>' : '') + '</span></span>' + fwGewHtml(z.g) + '</button>';
+      if (an) html += fwSkala(z.id, heuteL.st[z.id], !!heuteL.eigen[z.id], 'fwStaerke', auto);
       if (an) html += '<div class="fw-hilfe"><b>Das hilft mir</b><ul>' + z.hilfe.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + fwSkillKnopf(z) + '</div>';
     });
     html += '</div>';
   });
-  html += '<div class="fw-summe" data-s="' + b.s + '">' + fwSym(b.s) + '<span>Heute <b>' + fwPunkte(fwHeute()) + '</b>, zusammen <b>' + b.sum + ' Punkte</b>: ' + FW_STUFE[b.s].t + '</span><button data-act="fwTab" data-id="stand">Fertig</button></div>';
+  html += '<div class="fw-summe" data-s="' + b.s + '">' + fwSym(b.s) + '<span>Heute <b>' + fwRund(fwPunkte(fwHeute())) + '</b>, zusammen <b>' + b.sum + ' Punkte</b>: ' + FW_STUFE[b.s].t + '</span><button data-act="fwTab" data-id="stand">Fertig</button></div>';
   return html;
 };
 FW_TAB.zeichen = function () {
@@ -269,15 +326,16 @@ FW_TAB.plan = function () {
     '<div><label for="fwAchtsam"><span>Achtsam ab</span><b id="fwAchtsamW">' + FWG.achtsam + ' Punkten</b></label><input id="fwAchtsam" type="range" min="4" max="30" value="' + FWG.achtsam + '"></div>' +
     '<div><label for="fwHandeln"><span>Handeln ab</span><b id="fwHandelnW">' + FWG.handeln + ' Punkten</b></label><input id="fwHandeln" type="range" min="6" max="40" value="' + FWG.handeln + '"></div>' +
     '<div><label for="fwTage"><span>Zeitraum</span><b id="fwTageW">' + FWG.tage + ' Tage</b></label><input id="fwTage" type="range" min="1" max="7" value="' + FWG.tage + '"></div>' +
-    '<p class="leise" style="margin:0;font-size:13.5px">Leicht zählt 1, mittel 2, stark 3 Punkte. Ein Zeichen 3 Tage in Folge macht mindestens Achtsam, ein Alarmzeichen sofort Handeln.</p></div>';
+    '<p class="leise" style="margin:0;font-size:13.5px">Leicht zählt 1, mittel 2, stark 3 Punkte, wenn die Stärke 3 ist. Bei Stärke 5 zählt ein Zeichen das 1,7-Fache, bei Stärke 1 ein Drittel. Ein Zeichen 3 Tage in Folge macht mindestens Achtsam, ein Alarmzeichen sofort Handeln.</p></div>';
   return html;
 };
 FW_TAB.verlauf = function () {
-  var t = fwTage(), n = t.length, W = 340, H = 190, L = 26, R = 6, T = 10, B = 30, cw = (W - L - R) / n, maxP = 14;
+  var t = fwTage(), n = t.length, W = 340, H = 190, L = 26, R = 6, T = 10, B = 30, cw = (W - L - R) / n;
+  var maxP = Math.max(16, Math.ceil(Math.max.apply(null, t.map(fwPunkte)) / 4) * 4);
   var y = function (v) { return T + (H - T - B) * (1 - v / maxP); };
   var col = { stabil: 'var(--fw-stabil)', achtsam: 'var(--fw-achtsam)', handeln: 'var(--fw-handeln)' };
   var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Punkte pro Tag, letzte 14 Tage">';
-  [0, 4, 8, 12].forEach(function (v) { s += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>'; });
+  [0, 1, 2, 3].map(function (k) { return k * maxP / 4 >> 0; }).forEach(function (v) { s += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>'; });
   t.forEach(function (tag, i) {
     var p = fwPunkte(tag), b = fwBewertung(i, t), x = L + i * cw + cw * .18, w = cw * .64;
     if (p > 0) s += '<rect x="' + x + '" y="' + y(p) + '" width="' + w + '" height="' + (y(0) - y(p)) + '" rx="3" style="fill:' + col[b.s] + ';stroke:none"/>';
@@ -290,12 +348,18 @@ FW_TAB.verlauf = function () {
   if (!D.Fruehwarnzeichen.length) return fwLeer();
   var html = '<p class="leise" style="margin-top:0">Die letzten 14 Tage. Jeder Balken zeigt die Punkte eines Tages, Farbe und Zeichen die Stufe.</p>';
   html += '<div class="fw-chart">' + s + '<div class="fw-leg2"><span><i class="fw-dot stabil"></i>Stabil</span><span style="color:var(--fw-achtsam)">▲ <span style="color:var(--muted)">Achtsam</span></span><span style="color:var(--fw-handeln)">◆ <span style="color:var(--muted)">Handeln</span></span></div></div>';
-  var c = {}; t.forEach(function (d) { d.forEach(function (id) { c[id] = (c[id] || 0) + 1; }); });
+  var c = {}, sum = {}; t.forEach(function (d) { d.forEach(function (id) { c[id] = (c[id] || 0) + 1; sum[id] = (sum[id] || 0) + d.st[id]; }); });
   var oben = Object.keys(c).filter(function (id) { return fwZ(id); });
   if (!oben.length) return html + '<p class="leise">In den letzten 14 Tagen war kein Zeichen da.</p>';
-  html += '<h3>Am häufigsten</h3><div class="fw-haeufig">' + oben.sort(function (a, b) { return c[b] - c[a]; }).slice(0, 5).map(function (id) {
-    return '<span>' + esc(fwZ(id).name) + '</span><span class="n">' + c[id] + ' von ' + n + ' Tagen</span><span class="b"><i style="width:' + (c[id] / n * 100) + '%"></i></span>';
-  }).join('') + '</div>';
+  html += '<h3>Pro Zeichen</h3><p class="leise" style="font-size:14px;margin-top:0">Jedes Kästchen ist ein Tag, je kräftiger, desto stärker war das Zeichen. Leer heißt: nicht da.</p>';
+  html += '<div class="fw-proz">' + oben.sort(function (a, b) { return sum[b] - sum[a]; }).slice(0, 6).map(function (id) {
+    var tr = fwTrend(t, id);
+    return '<div class="fw-proz-z"><div class="fw-proz-k"><span>' + esc(fwZ(id).name) + '</span><span class="n">' + c[id] + ' von ' + n + ' Tagen · Ø ' + fwKomma(sum[id] / c[id]) + '</span></div>' +
+      '<div class="fw-streifen" aria-label="Stärke an den letzten ' + n + ' Tagen">' + t.map(function (d, i) {
+        var v = d.indexOf(id) > -1 ? d.st[id] : 0;
+        return '<i data-v="' + v + '" title="' + (i === n - 1 ? 'heute' : (n - 1 - i) + ' Tage zurück') + ': ' + (v ? v + ' ' + FW_ST[v - 1] : 'nicht da') + '">' + (v || '') + '</i>';
+      }).join('') + '</div>' + (tr ? '<p class="fw-trend" data-r="' + tr.r + '">' + tr.t + '</p>' : '') + '</div>';
+  }).join('') + '<div class="fw-streifen-leg"><span>vor 13 Tagen</span><span>heute</span></div></div>';
   html += '<div class="aktionen" style="margin-top:14px"><button class="btn voll" data-act="fwKopieren">Für die Therapie kopieren</button></div>';
   return html;
 };
@@ -304,34 +368,72 @@ AKT.fwOeffne = function (d) { FW.tab = d.id || 'stand'; geh('fwz'); };
 AKT.fwTab = function (d) { FW.tab = d.id; render(); };
 AKT.fwToggle = function (d) {
   var z = fwZ(d.id); if (!z) return;
-  if (fwAuto(heute()).indexOf(z.id) > -1 && fwManuell(heute()).indexOf(z.id) === -1) { toast('Das erkennt die App heute aus deinen Einträgen.'); return; }
+  if (fwAuto(heute()).indexOf(z.id) > -1 && fwManuell(heute()).indexOf(z.id) === -1) { toast('Das erkennt die App heute aus deinen Einträgen. Die Stärke kannst du darunter anpassen.'); return; }
   fwSetze(z.id, fwManuell(heute()).indexOf(z.id) === -1); render(true);
 };
 AKT.fwSos = function () { geh('sos'); };
+AKT.fwStaerke = function (d) {
+  if (fwHeute().indexOf(d.id) === -1) return;
+  fwSetzeStaerke(d.id, +d.v); render(true);
+};
+/* Kurzer Trend der letzten Tage für ein Zeichen: steigt, bleibt hoch oder lässt nach */
+function fwTrend(t, id) {
+  var n = t.length, w = function (i) { return t[i].indexOf(id) > -1 ? t[i].st[id] : 0; };
+  var a = w(n - 3), b = w(n - 2), c = w(n - 1);
+  if (a >= 4 && b >= 4 && c >= 4) return { r: 'hoch', t: 'Seit 3 Tagen bei 4 oder mehr' };
+  if (a && a < b && b < c) return { r: 'hoch', t: 'Steigt seit 3 Tagen' };
+  if (a > b && b > c) return { r: 'runter', t: c ? 'Lässt seit 3 Tagen nach' : 'Klingt ab' };
+  return null;
+}
 /* Abend-Check-in: Auswahl erst merken, gespeichert wird mit „Speichern“ */
 var FW_CI = null;
 AKT.fwCi = function (d, el) {
   if (!FW_CI) return;
   var i = FW_CI.l.indexOf(d.id);
-  if (i === -1 && fwAuto(heute()).indexOf(d.id) > -1) { toast('Das erkennt die App heute aus deinen Einträgen.'); return; }
-  if (i > -1) FW_CI.l.splice(i, 1); else FW_CI.l.push(d.id);
+  if (i === -1 && fwAuto(heute()).indexOf(d.id) > -1) { toast('Das erkennt die App heute aus deinen Einträgen. Die Stärke kannst du darunter anpassen.'); return; }
+  if (i > -1) { FW_CI.l.splice(i, 1); delete FW_CI.s[d.id]; } else FW_CI.l.push(d.id);
   el.classList.toggle('an', i === -1);
+  fwCiStNeu(i === -1 ? d.id : null);
 };
+AKT.fwCiSt = function (d) {
+  if (!FW_CI) return;
+  FW_CI.s[d.id] = +d.v;
+  fwCiStNeu();
+};
+/* Nur den Stärke-Teil neu zeichnen, damit die Eingaben im Check-in stehen bleiben */
+function fwCiStNeu(neuId) {
+  var el = $('#fwCiSt'); if (!el) return;
+  el.innerHTML = fwCiStHtml();
+  if (neuId) { var r = el.querySelector('.fw-ci-z[data-id="' + neuId + '"]'); if (r) { r.classList.add('neu'); r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+}
+function fwCiStHtml() {
+  var auto = fwAuto(heute()), l = FW_CI.l.concat(auto.filter(function (id) { return FW_CI.l.indexOf(id) === -1; })).filter(function (id) { return !!fwZ(id); });
+  if (!l.length) return '';
+  return '<p class="fw-ci-frage">Wie stark war es heute?</p>' + l.map(function (id) {
+    var z = fwZ(id), eigen = FW_CI.s[id], a = auto.indexOf(id) > -1, wert = eigen || (a ? fwAutoStaerke(z, heute()) : FW_ST_STD);
+    return '<div class="fw-ci-z" data-id="' + esc(id) + '"><span class="fw-ci-n">' + esc(z.name) + '<small>' + (eigen ? FW_ST[wert - 1] : a ? 'automatisch: ' + FW_ST[wert - 1] : 'noch offen, zählt als 3') + '</small></span>' +
+      '<span class="fw-ci-p" role="radiogroup" aria-label="Stärke ' + esc(z.name) + '">' + [1, 2, 3, 4, 5].map(function (v) {
+        return '<button type="button" role="radio" aria-checked="' + (eigen === v) + '" data-act="fwCiSt" data-id="' + esc(id) + '" data-v="' + v + '" class="' + (wert === v ? (eigen ? 'an' : 'vor') : '') + '" aria-label="' + v + ', ' + FW_ST[v - 1] + '">' + v + '</button>';
+      }).join('') + '</span></div>';
+  }).join('');
+}
 function fwCiSpeichern() {
   if (!FW_CI || FW_CI.tag !== heute()) { FW_CI = null; return; }
   var neu = FW_CI.l.slice().sort().join(','), alt = fwManuell(heute()).slice().sort().join(',');
-  if (neu !== alt) fwSetzeListe(FW_CI.l);
+  var stAlt = fwStaerken(heute()), stNeu = FW_CI.s;
+  var stGleich = JSON.stringify(Object.keys(stAlt).sort().map(function (k) { return [k, stAlt[k]]; })) === JSON.stringify(Object.keys(stNeu).sort().map(function (k) { return [k, stNeu[k]]; }));
+  if (neu !== alt || !stGleich) fwSetzeListe(FW_CI.l, stNeu);
   FW_CI = null;
 }
 
 /* Bausteine, die direkt in Startseite, Abend-Check-in und Rückblick aufgerufen werden */
 function fwCheckinTeil() {
   if (!D.Fruehwarnzeichen.length) return '';
-  if (!FW_CI || FW_CI.tag !== heute()) FW_CI = { tag: heute(), l: fwManuell(heute()).slice() };
+  if (!FW_CI || FW_CI.tag !== heute()) FW_CI = { tag: heute(), l: fwManuell(heute()).slice(), s: fwStaerken(heute()) };
   var auto = fwAuto(heute()), an = function (id) { return FW_CI.l.indexOf(id) > -1 || auto.indexOf(id) > -1; };
   return '<div class="feld fw-ci"><span class="label">Frühwarnzeichen heute</span><div class="chips">' +
     fwListe().map(function (z) { return '<button type="button" class="chip klein' + (an(z.id) ? ' an' : '') + '" data-act="fwCi" data-id="' + esc(z.id) + '">' + esc(z.name) + '</button>'; }).join('') +
-    '</div><p class="leise" style="font-size:13px;margin:8px 0 0">Ausführlicher unter Frühwarnzeichen im Menü.</p></div>';
+    '</div><div class="fw-ci-st" id="fwCiSt" aria-live="polite">' + fwCiStHtml() + '</div><p class="leise" style="font-size:13px;margin:8px 0 0">Ausführlicher unter Frühwarnzeichen im Menü.</p></div>';
 }
 function fwRueckblickKarte() {
   var b = fwBewertung();
@@ -374,7 +476,7 @@ AKT.fwKopieren = function () {
   tage.forEach(function (tag, i) {
     var b = fwBewertung(i, t);
     zeilen.push(new Date(tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ': ' +
-      (t[i].length ? t[i].map(function (id) { return fwZ(id).name; }).join(', ') : 'keine') + ' (' + FW_STUFE[b.s].t + ')');
+      (t[i].length ? t[i].map(function (id) { return fwZ(id).name + ' ' + t[i].st[id] + '/5'; }).join(', ') : 'keine') + ' (' + FW_STUFE[b.s].t + ')');
   });
   var text = zeilen.join('\n');
   try {
