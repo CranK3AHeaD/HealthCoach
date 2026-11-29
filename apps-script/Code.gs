@@ -27,7 +27,7 @@ const SCHEMA = {
   GutGemacht:  ['id', 'datum', 'nr', 'text'],
   CheckIns:    ['id', 'datum', 'art', 'schlaf', 'energie', 'stimmung', 'tag', 'notiz'],
   Fruehwarnzeichen: ['id', 'name', 'kategorie', 'woran', 'gewicht', 'alarm', 'hilfe', 'skill', 'auto', 'reihenfolge'],
-  FwEintraege: ['id', 'datum', 'zeichen'],
+  FwEintraege: ['id', 'datum', 'zeichen', 'staerke'],
   FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr'],
   WerteSchritte: ['id', 'datum', 'wertId', 'text', 'status'],
   WerteCheck:  ['id', 'woche', 'wertId', 'wert'],
