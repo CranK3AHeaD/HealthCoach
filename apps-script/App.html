@@ -67,7 +67,18 @@ function ls(k, v) {
     localStorage.setItem(k, JSON.stringify(v));
   } catch (e) { return null; }
 }
-function cache() { FW_C = null; ls('lk_daten', D); }
+/* Den ganzen Datenstand erst kurz nach dem Tippen in localStorage schreiben, nicht mitten in der Interaktion.
+   Die Änderung selbst liegt sofort in lk_outbox, geht also auch bei einem Abbruch nicht verloren. */
+var cacheTimer = null;
+function cacheJetzt() { clearTimeout(cacheTimer); cacheTimer = null; ls('lk_daten', D); }
+function cache() {
+  FW_C = null;
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(cacheJetzt, 400);
+}
+function cacheSichern() { if (cacheTimer) cacheJetzt(); }
+window.addEventListener('pagehide', cacheSichern);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') cacheSichern(); });
 
 /* ---------- Daten: Google Sheet über Apps Script ---------- */
 var UID = 'ich';
@@ -138,10 +149,10 @@ function abarbeiten() {
   if (arbeitet || !outbox.length) return;
   arbeitet = true;
   setSync('laeuft');
-  var a = outbox[0];
-  var p = a.op === 'speichere' ? rufe('speichere', a.tabelle, a.obj) : rufe('loesche', a.tabelle, a.id);
-  p.then(function () {
-    outbox.shift();
+  // Alles Wartende in einem Aufruf schicken (höchstens 200); was währenddessen dazukommt, folgt im nächsten.
+  var stapel = outbox.slice(0, 200);
+  rufe('verarbeite', stapel).then(function () {
+    outbox.splice(0, stapel.length);
     ls('lk_outbox', outbox);
     
     arbeitet = false;
@@ -1372,11 +1383,19 @@ VIEWS.sos = function () {
 };
 NACH.sos = function () {
   var r = $('#sRegler');
+  var bild = 0;
   r.addEventListener('input', function () {
-    SOS.a = +r.value; SOS.seite = 0;
-    $('#sZahl').textContent = SOS.a;
-    $('#sWort').textContent = WORT[SOS.a];
-    $('#sListe').innerHTML = sosErgebnis();
+    var a = +r.value;
+    if (a === SOS.a) return; // gleicher Wert: nichts neu aufbauen
+    SOS.a = a; SOS.seite = 0;
+    $('#sZahl').textContent = a;
+    $('#sWort').textContent = WORT[a];
+    // Die Liste höchstens einmal pro Bild neu aufbauen, nicht bei jedem Zwischenschritt.
+    if (!bild) bild = requestAnimationFrame(function () {
+      bild = 0;
+      var l = $('#sListe');
+      if (l) l.innerHTML = sosErgebnis();
+    });
   });
 };
 
