@@ -98,7 +98,7 @@ function zugang_(k) {
 function api(k, fn, args) {
   if (!zugang_(k)) throw new Error('Kein Zugang. Öffne die App über deinen Home-Bildschirm-Link.');
   const ERLAUBT = {
-    ladeAlles: ladeAlles_, speichere: speichere_, loesche: loesche_, ki: ki_,
+    ladeAlles: ladeAlles_, speichere: speichere_, loesche: loesche_, verarbeite: verarbeite_, ki: ki_,
     speichereErinnerung: speichereErinnerung_, testErinnerung: testErinnerung_, linkOhneBanner: linkOhneBanner_
   };
   if (!Object.prototype.hasOwnProperty.call(ERLAUBT, fn)) throw new Error('Unbekannte Funktion');
@@ -192,34 +192,11 @@ function ladeAlles_(nochmal) {
 }
 
 function speichere_(tabelle, obj) {
-  const spalten = schema_(tabelle);
+  schema_(tabelle);
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const ss = db_();
-    const sh = ss.getSheetByName(tabelle);
-    const kopf = kopf_(sh);
-    const rec = {};
-    spalten.forEach(function (c) {
-      const v = obj && obj[c] != null ? obj[c] : '';
-      rec[c] = String(v).slice(0, 20000);
-    });
-    if (!rec.id) rec.id = Utilities.getUuid();
-    const jetzt = new Date().toISOString();
-    if (tabelle === 'Regeln') {
-      if (!rec.erstellt) rec.erstellt = jetzt;
-      rec.geaendert = jetzt;
-      if (!rec.status) rec.status = 'gilt';
-    }
-    if ((tabelle === 'Reflexionen' || tabelle === 'SkillLog') && !rec.datum) rec.datum = jetzt;
-
-    const zeile = findeZeile_(sh, rec.id) || (sh.getLastRow() + 1);
-    if (zeile > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
-    const werte = kopf.map(function (c) { return rec[c] != null ? rec[c] : ''; });
-    const alt = zeile <= sh.getLastRow() ? sh.getRange(zeile, 1, 1, kopf.length).getValues()[0] : null;
-    if (alt) kopf.forEach(function (c, i) { if (spalten.indexOf(c) === -1) werte[i] = alt[i]; }); // fremde Spalten behalten
-    sh.getRange(zeile, 1, 1, kopf.length).setNumberFormat('@').setValues([werte]);
-    return rec;
+    return schreibe_(db_(), {}, tabelle, obj);
   } finally {
     lock.releaseLock();
   }
@@ -230,12 +207,87 @@ function loesche_(tabelle, id) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const ss = db_();
-    entferne_(ss.getSheetByName(tabelle), 'id', id);
-    if (tabelle === 'Regeln') entferne_(ss.getSheetByName('Reflexionen'), 'regelId', id);
+    entferneEintrag_(db_(), {}, tabelle, id);
     return id;
   } finally {
     lock.releaseLock();
+  }
+}
+
+/** Mehrere Änderungen in einem Aufruf: ein Lock, ein Öffnen des Sheets, je Tabelle einmal die id-Spalte lesen.
+    Jede Änderung ist wiederholbar (Speichern über die id, Löschen mehrfach harmlos), darum darf der Browser
+    nach einem Fehler den ganzen Stapel einfach noch einmal schicken. */
+function verarbeite_(ops) {
+  if (!Array.isArray(ops) || !ops.length || ops.length > 200) throw new Error('Ungültiger Stapel');
+  ops.forEach(function (a) {
+    if (!a || (a.op !== 'speichere' && a.op !== 'loesche')) throw new Error('Unbekannte Änderung');
+    schema_(a.tabelle);
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const ss = db_();
+    const ctx = {};
+    ops.forEach(function (a) {
+      if (a.op === 'speichere') schreibe_(ss, ctx, a.tabelle, a.obj);
+      else entferneEintrag_(ss, ctx, a.tabelle, a.id);
+    });
+    return ops.length;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Blatt, Kopfzeile und id-Spalte einer Tabelle, einmal je Aufruf gelesen. */
+function blatt_(ss, ctx, tabelle) {
+  if (ctx[tabelle]) return ctx[tabelle];
+  let sh = ss.getSheetByName(tabelle);
+  if (!sh) { richteEin_(ss); sh = ss.getSheetByName(tabelle); }
+  const last = sh.getLastRow();
+  const ids = last >= 2 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+  ctx[tabelle] = { sh: sh, kopf: kopf_(sh), ids: ids };
+  return ctx[tabelle];
+}
+
+function schreibe_(ss, ctx, tabelle, obj) {
+  const spalten = schema_(tabelle);
+  const rec = {};
+  spalten.forEach(function (c) {
+    const v = obj && obj[c] != null ? obj[c] : '';
+    rec[c] = String(v).slice(0, 20000);
+  });
+  if (!rec.id) rec.id = Utilities.getUuid();
+  const jetzt = new Date().toISOString();
+  if (tabelle === 'Regeln') {
+    if (!rec.erstellt) rec.erstellt = jetzt;
+    rec.geaendert = jetzt;
+    if (!rec.status) rec.status = 'gilt';
+  }
+  if ((tabelle === 'Reflexionen' || tabelle === 'SkillLog') && !rec.datum) rec.datum = jetzt;
+
+  const b = blatt_(ss, ctx, tabelle);
+  const sh = b.sh, kopf = b.kopf;
+  const i = b.ids.indexOf(rec.id);
+  const zeile = i > -1 ? i + 2 : b.ids.length + 2;
+  if (i === -1) b.ids.push(rec.id);
+  if (zeile > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
+  const werte = kopf.map(function (c) { return rec[c] != null ? rec[c] : ''; });
+  if (i > -1) { // fremde Spalten behalten
+    const alt = sh.getRange(zeile, 1, 1, kopf.length).getValues()[0];
+    kopf.forEach(function (c, j) { if (spalten.indexOf(c) === -1) werte[j] = alt[j]; });
+  }
+  sh.getRange(zeile, 1, 1, kopf.length).setNumberFormat('@').setValues([werte]);
+  return rec;
+}
+
+function entferneEintrag_(ss, ctx, tabelle, id) {
+  const sh = ss.getSheetByName(tabelle);
+  if (sh) entferne_(sh, 'id', id);
+  delete ctx[tabelle]; // Zeilen haben sich verschoben
+  if (tabelle === 'Regeln') {
+    const refl = ss.getSheetByName('Reflexionen');
+    if (refl) entferne_(refl, 'regelId', id);
+    delete ctx.Reflexionen;
   }
 }
 
@@ -457,16 +509,6 @@ function zeilen_(tabelle, kopf, werte) {
       });
       return o;
     });
-}
-
-function findeZeile_(sh, id) {
-  const last = sh.getLastRow();
-  if (last < 2) return 0;
-  const ids = sh.getRange(2, 1, last - 1, 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]) === String(id)) return i + 2;
-  }
-  return 0;
 }
 
 function entferne_(sh, spalte, wert) {
