@@ -1,0 +1,130 @@
+<style>
+/* ACT: Werte-Schritte, Wochen-Check, Gedanke entschärfen, Startseite (ergänzt nur, ändert keine bestehenden Klassen) */
+.act-karte { display: grid; gap: 0; padding: 8px 18px 14px; }
+.act-z { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 0; border-top: 1px solid var(--line); color: inherit; }
+.act-z:first-child { border-top: 0; }
+.act-p { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--wf); color: var(--wf); background: color-mix(in srgb, var(--wf) 14%, transparent); font: 400 15px var(--font-h); flex: none; }
+.act-p.fertig { background: var(--wf); color: var(--bg); }
+.act-p svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.act-z .txt { min-width: 0; }
+.act-n { display: block; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--wf); font-weight: 700; }
+.act-t { display: block; font-size: 15.5px; line-height: 1.4; }
+.act-t.offen { color: var(--muted); font-style: italic; }
+.act-z .pfeil { width: 18px; height: 18px; color: var(--muted); }
+.act-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+.act-fuss button { color: var(--accent); font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+.act-hak { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.act-hak:first-child { border-top: 0; }
+.act-hak p { margin: 0; font-size: 15px; }
+.act-hak .segment button { font-size: 13px; }
+.act-hak .segment button.an.ja { background: linear-gradient(135deg,#D3E3C9 0%,#9DBB96 45%,#6E8F6A 100%); color: #132012; box-shadow: none; }
+.act-hinweis { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+.act-sos { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; width: 100%; text-align: left; margin-top: 16px; padding: 16px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: linear-gradient(180deg, var(--accent-soft), var(--card)); color: inherit; position: relative; }
+.act-sos::after { content: "neu"; position: absolute; top: -8px; right: 14px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--messing); color: var(--accent-ink); }
+.act-sos .sy { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--messing); color: var(--accent-ink); }
+.act-sos .sy svg { width: 22px; height: 22px; }
+.act-sos b { display: block; font: 400 20px/1.2 var(--font-h); }
+.act-sos small { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.4; margin-top: 2px; }
+.act-sos .pfeil { width: 18px; height: 18px; color: var(--muted); }
+
+.act-punkte { display: flex; gap: 6px; margin: 4px 0 18px; }
+.act-punkte i { flex: 1; height: 4px; border-radius: 3px; background: var(--line-2); }
+.act-punkte i.an { background: var(--accent); }
+.act-schritt { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0 0 6px; }
+.act-ue textarea { width: 100%; min-height: 96px; font-size: 17px; line-height: 1.45; }
+.act-halt { display: grid; gap: 6px; margin: 16px 0 20px; padding: 16px; }
+.act-halt label { display: flex; justify-content: space-between; font-size: 15px; }
+.act-halt label b { color: var(--accent); font-variant-numeric: tabular-nums; }
+.act-halt input[type="range"] { width: 100%; accent-color: var(--accent); }
+.act-gedanke { display: grid; place-items: center; min-height: 210px; margin: 10px 0 16px; padding: 24px 18px; border-radius: var(--r); background: radial-gradient(80% 70% at 50% 40%, var(--accent-soft), transparent 70%), var(--card); border: 1px solid var(--line); text-align: center; }
+.act-gedanke .rahmen { display: block; color: var(--muted); font-size: 14px; }
+.act-gedanke q { display: block; quotes: "„" "“"; font: 400 var(--gs, 26px)/1.3 var(--font-h); color: var(--ink); margin-top: 8px; opacity: var(--go, 1); text-wrap: balance; transition: font-size .6s var(--ease), opacity .6s; }
+.act-gedanke[data-stufe="0"] { --gs: 27px; }
+.act-gedanke[data-stufe="1"] { --gs: 22px; --go: .9; }
+.act-gedanke[data-stufe="2"] { --gs: 18px; --go: .78; }
+.act-gedanke .gesch { display: block; margin-top: 10px; font: 400 19px var(--font-h); color: var(--accent); }
+.act-kasten { padding: 14px 16px; border-radius: 14px; background: var(--card-2); border-left: 3px solid var(--accent); font-size: 15px; line-height: 1.5; margin: 0 0 18px; }
+.act-kasten b { display: block; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.act-danke { display: grid; place-items: center; margin: 8px 0 20px; }
+.act-danke button { width: 168px; height: 168px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: radial-gradient(closest-side, var(--accent-soft), transparent); font: 400 24px/1.1 var(--font-h); color: var(--ink); transition: transform .3s, box-shadow .6s; }
+.act-danke button small { display: block; font: 500 12.5px var(--font); color: var(--muted); margin-top: 6px; }
+.act-danke button.getippt { box-shadow: 0 0 0 10px var(--accent-soft), 0 0 60px -10px var(--accent); transform: scale(.97); }
+.act-vgl { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; text-align: center; margin: 0 0 18px; }
+.act-vgl > div { padding: 12px; }
+.act-vgl b { display: block; font: 300 30px/1 var(--font-h); font-variant-numeric: tabular-nums; }
+.act-vgl small { color: var(--muted); font-size: 12px; }
+.act-vgl svg { width: 20px; height: 20px; color: var(--muted); }
+.act-wahl { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.act-wahl .chip { justify-content: flex-start; text-align: left; border-radius: 14px; padding: 12px 14px; font-size: 14.5px; line-height: 1.4; }
+
+.act-check { display: grid; gap: 10px; margin-bottom: 12px; }
+.act-check .kopf { display: flex; align-items: center; gap: 12px; }
+.act-check .kopf div { min-width: 0; }
+.act-check .kopf strong { display: block; font: 400 20px/1.2 var(--font-h); }
+.act-check .kopf small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.act-zahl { margin-left: auto; font: 300 34px/1 var(--font-h); color: var(--wf); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.act-check input[type="range"] { width: 100%; accent-color: var(--wf); }
+.act-check .frage { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+
+.act-lk { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.act-lk:first-child { border-top: 0; padding-top: 2px; }
+.act-lk-k { display: flex; align-items: baseline; gap: 10px; }
+.act-lk-k b { font: 400 18px var(--font-h); }
+.act-lk-k span { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.act-lk-k em { font-style: normal; color: var(--wf); font-weight: 700; }
+.act-spur { position: relative; height: 26px; }
+.act-spur::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; border-radius: 2px; background: var(--line-2); }
+.act-spur .vh { position: absolute; top: 7px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; border: 1.5px solid var(--wf); opacity: .5; }
+.act-spur .st { position: absolute; top: 12px; height: 2px; background: var(--wf); opacity: .5; }
+.act-spur .jz { position: absolute; top: 2px; width: 22px; height: 22px; margin-left: -11px; color: var(--wf); }
+.act-spur .jz svg { width: 22px; height: 22px; fill: currentColor; stroke: none; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--wf) 60%, transparent)); }
+.act-tage { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.act-tage i { height: 8px; border-radius: 3px; background: var(--card-2); }
+.act-tage i.ja { background: var(--wf); }
+.act-tage i.teils { background: color-mix(in srgb, var(--wf) 45%, transparent); }
+.act-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+.act-leg { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.act-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.act-leg .k1 { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.act-leg svg { width: 12px; height: 12px; fill: var(--accent); stroke: none; }
+.act-tipp { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
+.act-gesch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.act-richtung { margin-top: 22px; border-radius: var(--r); overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line-2)); box-shadow: var(--shadow); }
+.act-richtung .anker { margin: 0; border-radius: 0; border: 0; box-shadow: none; padding-bottom: 18px; }
+.act-richtung .act-karte { border-radius: 0; border: 0; box-shadow: none; padding-top: 12px; }
+.act-richtung .act-karte + .anker { border-top: 1px dashed var(--line-2); padding-top: 18px; }
+.act-unterkopf { margin: 2px 0 2px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+details.act-tv { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.act-tv summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+details.act-tv summary::-webkit-details-marker { display: none; }
+details.act-tv summary::after { content: "anzeigen"; color: var(--accent); font-size: 12.5px; }
+details.act-tv[open] summary::after { content: "zuklappen"; }
+details.act-tv .tagesverlauf { border-top: 0; margin-top: 6px; }
+.hero-k.act-tipp { cursor: pointer; border-radius: 50%; }
+.hero-k.act-tipp:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.act-tipp-hint { text-align: center; margin: -2px 0 6px; font-size: 12px; color: var(--muted); }
+.act-fw .ring { border-radius: 50%; background: color-mix(in srgb, var(--fw-s) 10%, transparent); box-shadow: 0 0 0 1.2px color-mix(in srgb, var(--fw-s) 55%, transparent); }
+.act-fw .t { color: var(--ink-2); }
+.act-fw small { color: var(--fw-s); font-weight: 700; }
+.act-fw .fw-stern { width: 30px; height: 30px; overflow: visible; color: var(--fw-s); animation: actPuls var(--dur, 6s) ease-in-out infinite; transform-origin: 50% 50%; }
+.act-fw .fw-stern path { fill: currentColor; stroke: none; }
+.act-fw .fw-stern circle { fill: currentColor; stroke: none; opacity: .18; }
+@keyframes actPuls {
+  0%, 100% { transform: scale(.88); opacity: calc(.55 + .2 * var(--int, 0)); filter: drop-shadow(0 0 1px currentColor); }
+  50% { transform: scale(calc(1 + .22 * var(--int, 0))); opacity: 1; filter: drop-shadow(0 0 calc(2px + 10px * var(--int, 0)) currentColor); }
+}
+.act-ansp-modal .act-gross { text-align: center; font: 300 56px/1 var(--font-h); font-variant-numeric: tabular-nums; margin: 6px 0 0; }
+.act-ansp-modal .act-wort { text-align: center; color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+.act-ansp-modal input[type=range] { width: 100%; height: 44px; accent-color: var(--accent); background: none; border: 0; padding: 0; box-shadow: none; }
+.act-ansp-modal input[type=text] { width: 100%; margin: 14px 0 12px; border-radius: var(--r-s); border: 1px solid var(--line-2); background: var(--bg-2); padding: 12px 14px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .act-fw .fw-stern { animation: none; filter: drop-shadow(0 0 calc(2px + 8px * var(--int, 0)) currentColor); } }
+@media (prefers-reduced-motion: reduce) { .act-gedanke q, .act-danke button { transition: none; } }
+.act-kat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.act-kw { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg-2); color: inherit; min-width: 0; }
+.act-kw b { font: 400 16px/1.25 var(--font-h); }
+.act-kw small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.act-kw.an { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); cursor: default; }
+.act-kw.an b { color: var(--accent); }
+@media (max-width: 340px) { .act-kat { grid-template-columns: 1fr; } }
+</style>

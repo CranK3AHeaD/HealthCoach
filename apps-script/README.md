@@ -1,10 +1,10 @@
 # Lebenskompass mit SOS (Google Apps Script)
 
-Dieselbe App wie die Supabase-Variante (Branch `app-v1`), aber als Apps-Script-Web-App mit Google Sheet als Datenbasis.
+Die App läuft als Google-Apps-Script-Web-App mit einem Google Sheet als Datenbasis. Die frühere Supabase-Variante ist entfernt (steht noch in der Git-Historie und im Branch `app-v1`).
 
 ## Einrichtung im bestehenden Lebenskompass-Projekt
 1. Das Apps-Script-Projekt des Lebenskompass öffnen.
-2. Den Inhalt von `Code.gs`, `Index.html`, `Styles.html` und `App.html` jeweils komplett ersetzen.
+2. Den Inhalt von `Code.gs`, `Index.html` und allen `App*.html`- und `Styles*.html`-Dateien jeweils komplett ersetzen (fehlende als HTML-Datei mit gleichem Namen anlegen). Mit der automatischen Bereitstellung passiert das von selbst.
 3. Optional: neue Skriptdatei `Datenuebernahme` anlegen (nicht im Repository, enthält persönliche Daten) und einmal `datenUebernehmen` ausführen.
 4. **Projekteinstellungen → Skript-Eigenschaften**: `GEMINI_API_KEY` mit deinem Gemini-Schlüssel anlegen (optional `GEMINI_MODEL`, Standard `gemini-2.5-flash`).
 5. **Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue Version → Bereitstellen**.
@@ -61,7 +61,12 @@ Direktlink: `?v=fwz`.
 - In den Skript-Eigenschaften `APP_ID` mit der Bereitstellungs-ID anlegen (Bereitstellen → Bereitstellungen verwalten, die lange ID). Im Editor liefert Google sonst die Test-Adresse (`/dev`), die nur angemeldet funktioniert.
 - Den persönlichen Link bekommst du im Editor mit `linkOhneBanner` (steht im Ausführungsprotokoll) oder in der App unter Zahnrad → Auf den Startbildschirm. Danach führen auch die Erinnerungs-Mails zur Hülle.
 - Adresse der Hülle: `https://crank3ahead.github.io/HealthCoach/kompass/?a=…&k=…` (Konstante `APP.huelle` in `Code.gs`).
-- Neuen Schlüssel erzwingen: `APP_SCHLUESSEL` in den Skript-Eigenschaften löschen, dann `linkOhneBanner` erneut ausführen.
+- Neuen Schlüssel erzeugen: Im Editor `schluesselErneuern` ausführen. Der neue Link steht im Ausführungsprotokoll; alte Links (Home-Bildschirm, ältere Mails) funktionieren danach nicht mehr.
+
+## Sicherheit
+- Funktionen ohne Unterstrich am Ende kann jeder Besucher der Web-App direkt aufrufen (`google.script.run`). Darum enden alle Funktionen für die App auf `_` und laufen nur über `api()` mit Schlüssel. Funktionen für den Editor (`linkOhneBanner`, `schluesselErneuern`, `testeKI`, `einrichten`) prüfen zuerst, ob du selbst sie ausführst. Neue Funktionen bitte nach derselben Regel anlegen.
+- Gemini: In der kostenlosen Stufe darf Google Eingaben zur Verbesserung seiner Dienste nutzen und von Menschen prüfen lassen. Für diese Daten deshalb in Google AI Studio die Abrechnung für das Projekt des `GEMINI_API_KEY` aktivieren (bezahlte Stufe).
+- `CLASPRC_JSON` ist ein dauerhafter Zugang zu deinem Google-Konto. Wer auf `main` schreiben darf, kann darüber Code einspielen, der als du läuft. Keine weiteren Mitarbeiter ins Repository holen. Falls der Zugang je nach außen gerät: unter https://myaccount.google.com/permissions den Zugriff von clasp entfernen und neu anmelden.
 
 ## Automatisch aus GitHub bereitstellen
 Der Ablauf `.github/workflows/apps-script.yml` lädt nach jedem Merge mit Änderungen in `apps-script/` den Code per [clasp](https://github.com/google/clasp) ins Apps-Script-Projekt und macht daraus eine neue Version der bestehenden Bereitstellung. Der Link bleibt gleich.

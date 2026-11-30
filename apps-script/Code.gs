@@ -27,7 +27,7 @@ const SCHEMA = {
   GutGemacht:  ['id', 'datum', 'nr', 'text'],
   CheckIns:    ['id', 'datum', 'art', 'schlaf', 'energie', 'stimmung', 'tag', 'notiz'],
   Fruehwarnzeichen: ['id', 'name', 'kategorie', 'woran', 'gewicht', 'alarm', 'hilfe', 'skill', 'auto', 'reihenfolge'],
-  FwEintraege: ['id', 'datum', 'zeichen'],
+  FwEintraege: ['id', 'datum', 'zeichen', 'staerke'],
   FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr'],
   WerteSchritte: ['id', 'datum', 'wertId', 'text', 'status'],
   WerteCheck:  ['id', 'woche', 'wertId', 'wert'],
@@ -88,9 +88,10 @@ function istBesitzer_() {
 }
 
 function zugang_(k) {
-  if (istBesitzer_()) return true;
+  // Zuerst der Schlüssel (eine schnelle Abfrage), erst dann die langsamere Anmelde-Prüfung.
   const soll = PropertiesService.getScriptProperties().getProperty('APP_SCHLUESSEL');
-  return !!soll && typeof k === 'string' && k.length === soll.length && k === soll;
+  if (!!soll && typeof k === 'string' && k.length === soll.length && k === soll) return true;
+  return istBesitzer_();
 }
 
 /** Einziger Eingang für die App im Browser: prüft den Schlüssel und ruft dann die Funktion auf. */
@@ -98,7 +99,7 @@ function api(k, fn, args) {
   if (!zugang_(k)) throw new Error('Kein Zugang. Öffne die App über deinen Home-Bildschirm-Link.');
   const ERLAUBT = {
     ladeAlles: ladeAlles_, speichere: speichere_, loesche: loesche_, verarbeite: verarbeite_, ki: ki_,
-    speichereErinnerung: speichereErinnerung_, testErinnerung: testErinnerung_, linkOhneBanner: linkOhneBanner
+    speichereErinnerung: speichereErinnerung_, testErinnerung: testErinnerung_, linkOhneBanner: linkOhneBanner_
   };
   if (!Object.prototype.hasOwnProperty.call(ERLAUBT, fn)) throw new Error('Unbekannte Funktion');
   return ERLAUBT[fn].apply(null, Array.isArray(args) ? args : []);
@@ -123,26 +124,70 @@ function huellenLink_() {
   return APP.huelle + '?a=' + id + '&k=' + schluessel_();
 }
 
+/* Wichtig: Jede Funktion ohne Unterstrich am Ende kann jeder Besucher der Web-App direkt
+   aus dem Browser aufrufen (google.script.run), am Schlüssel vorbei. Darum prüfen alle
+   Funktionen für den Editor zuerst, ob du selbst sie ausführst. */
+
+function nurBesitzer_() {
+  if (!istBesitzer_()) throw new Error('Nur im Editor');
+}
+
 /** Im Editor ausführen: Der Link für den Home-Bildschirm ohne Google-Banner steht dann im Ausführungsprotokoll. */
 function linkOhneBanner() {
-  const link = huellenLink_();
-  PropertiesService.getScriptProperties().setProperty('HUELLE_AKTIV', 'ja');
+  nurBesitzer_();
+  const link = linkOhneBanner_();
   Logger.log('Dein Link ohne Banner (öffne ihn auf dem Handy und lege ihn auf den Home-Bildschirm):\n' + link);
   return link;
 }
 
-function include(name) {
+/** Aufruf aus der App (über api, also nur mit Schlüssel). */
+function linkOhneBanner_() {
+  const link = huellenLink_();
+  PropertiesService.getScriptProperties().setProperty('HUELLE_AKTIV', 'ja');
+  return link;
+}
+
+/** Im Editor ausführen: Erzeugt einen neuen Schlüssel. Alte Links (Home-Bildschirm, Mails) gehen danach nicht mehr.
+    Den neuen Link ohne Banner zeigt das Ausführungsprotokoll. */
+function schluesselErneuern() {
+  nurBesitzer_();
+  PropertiesService.getScriptProperties().deleteProperty('APP_SCHLUESSEL');
+  schluessel_();
+  let link = '';
+  try { link = linkOhneBanner_(); } catch (err) { link = '(Link ohne Banner noch nicht eingerichtet: ' + err.message + ')'; }
+  Logger.log('Neuer Schlüssel ist aktiv. Dein neuer Link:\n' + link);
+  return link;
+}
+
+function include_(name) {
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
 
 /* ---------- Öffentliche Funktionen (vom Browser aufgerufen) ---------- */
 
-function ladeAlles_() {
-  // Die Tabellen richtet db_() ein, sobald sich SCHEMA_VERSION ändert. Fehlt später ein Blatt,
-  // liefert lies_() eine leere Liste und blatt_() legt es beim nächsten Speichern wieder an.
+/* Schnell laden: alle Tabellenblätter mit einem Aufruf holen und jedes Blatt in einem Stück lesen.
+   Die Einrichtung (fehlende Blätter oder Spalten ergänzen) läuft nur, wenn wirklich etwas fehlt,
+   statt bei jedem Start alle Blätter einzeln zu prüfen. */
+function ladeAlles_(nochmal) {
   const ss = db_();
+  const blaetter = {};
+  ss.getSheets().forEach(function (sh) { blaetter[sh.getName()] = sh; });
   const daten = { sheetUrl: ss.getUrl() };
-  Object.keys(SCHEMA).forEach(function (t) { daten[t] = lies_(ss, t); });
+  let fehlt = false;
+  Object.keys(SCHEMA).forEach(function (t) {
+    const sh = blaetter[t];
+    if (!sh) { fehlt = true; daten[t] = []; return; }
+    const werte = sh.getDataRange().getValues();
+    const kopf = (werte.shift() || []).map(String);
+    if (SCHEMA[t].some(function (c) { return kopf.indexOf(c) === -1; })) fehlt = true;
+    daten[t] = zeilen_(t, kopf, werte);
+  });
+  if (fehlt && !nochmal) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try { richteEin_(ss); } finally { lock.releaseLock(); }
+    return ladeAlles_(true);
+  }
   return daten;
 }
 
@@ -295,7 +340,7 @@ function ki_(prompt) {
 
 /** Im Editor ausführen, um die KI zu prüfen. Das Ergebnis steht im Ausführungsprotokoll. */
 function testeKI() {
-  if (!istBesitzer_()) throw new Error('Nur im Editor');
+  nurBesitzer_();
   const r = ki_('Antworte nur mit JSON: {"antwort": "Die KI funktioniert."}');
   Logger.log(JSON.stringify(r));
 }
@@ -446,13 +491,19 @@ function lies_(ss, tabelle) {
   const breite = sh.getLastColumn();
   const werte = sh.getRange(1, 1, last, breite).getValues();
   const kopf = werte.shift().map(String);
+  return zeilen_(tabelle, kopf, werte);
+}
+
+/** Wandelt gelesene Zeilen in Objekte mit den Spalten aus SCHEMA um. */
+function zeilen_(tabelle, kopf, werte) {
+  const spalten = SCHEMA[tabelle];
+  const pos = spalten.map(function (c) { return kopf.indexOf(c); });
   return werte
     .filter(function (r) { return r[0] !== '' && r[0] != null; })
     .map(function (r) {
       const o = {};
-      SCHEMA[tabelle].forEach(function (c) {
-        const i = kopf.indexOf(c);
-        let v = i > -1 ? r[i] : '';
+      spalten.forEach(function (c, j) {
+        let v = pos[j] > -1 ? r[pos[j]] : '';
         if (v instanceof Date) v = v.toISOString();
         o[c] = v == null ? '' : String(v);
       });
@@ -488,6 +539,7 @@ function fuegeHinzu_(ss, tabelle, objekte) {
 
 /** Optional: im Editor ausführen, um das Daten-Sheet anzulegen und den Link zu sehen. */
 function einrichten() {
+  nurBesitzer_();
   const ss = db_();
   richteEin_(ss);
   Logger.log('Dein Daten-Sheet: ' + ss.getUrl());

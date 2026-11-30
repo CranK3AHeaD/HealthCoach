@@ -1,0 +1,30 @@
+<style>
+/* ---------- Feinschliff Oberfläche (Barrierefreiheit) ---------- */
+/* Anruf-Links für Krisennummern und Kontakte */
+a.tel { color: var(--sos); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.krise-anrufe { display: grid; gap: 8px; margin-top: 10px; }
+.krise-anruf { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border-radius: var(--r-s); background: color-mix(in srgb, var(--card) 70%, transparent); border: 1px solid color-mix(in srgb, var(--sos) 35%, transparent); color: var(--ink); text-decoration: none; }
+.krise-anruf svg { width: 20px; height: 20px; color: var(--sos); }
+.krise-anruf b { display: block; margin: 0; font-size: 15px; }
+.krise-anruf small { display: block; font-size: 13px; color: var(--muted); }
+.krise-anruf em { font-style: normal; font-weight: 700; color: var(--sos); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.krise-anruf:active { transform: scale(.98); }
+a.fw-kontakt { text-decoration: none; min-height: 52px; }
+.fw-kontakt b { display: flex; align-items: center; gap: 6px; }
+.fw-kontakt b svg { width: 16px; height: 16px; }
+.fw-kontakt-zeile { display: flex; align-items: stretch; gap: 8px; }
+.fw-kontakt-zeile .fw-kontakt { flex: 1; }
+.fw-kontakt-aendern { width: 44px; flex: none; display: grid; place-items: center; border-top: 1px solid var(--line); color: var(--muted); }
+.fw-kontakt-aendern svg { width: 18px; height: 18px; }
+/* Sichtbarer Fokus für Tastatur und Schaltersteuerung */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+/* Überschriften bekommen den Fokus nur für Bildschirmleser, ohne sichtbaren Rahmen */
+[tabindex="-1"]:focus { outline: none; }
+/* Tippflächen mindestens 44 px */
+.icon-btn { width: 44px; height: 44px; }
+.chip.klein { min-height: 44px; }
+.fw-tabs button, .notizlink, .segment > button { min-height: 44px; }
+/* Hintergrund ist gesperrt, solange ein Dialog offen ist */
+body.dialog-offen { overflow: hidden; }
+</style>

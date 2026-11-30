@@ -1,45 +1,42 @@
-# Lebenskompass
+# Lebenskompass mit Notfall-Coach
 
-Lebenskompass und Notfall-Coach in einer App: Regeln nach Lebensbereichen, Notfall-Skills mit SOS-Ansicht, Anspannung tracken, Dankbarkeit, Check-ins und Wochenrückblick. Die KI-Hilfe läuft über Gemini.
+Eine persönliche Web-App für den Alltag mit Anspannung und Krisen: Regeln nach Lebensbereichen, Notfall-Skills mit SOS-Ansicht, Frühwarnzeichen, Anspannung tracken, Dankbarkeit und „Gut gemacht“, Werte nach ACT, Check-ins und Wochenrückblick. Die KI-Hilfe läuft über Gemini.
 
-Die App ist eine Web-App (PWA). Sie läuft im Browser, lässt sich auf dem Handy zum Home-Bildschirm hinzufügen und funktioniert auch offline. Die Daten liegen in Supabase, jeder sieht nur seine eigenen Einträge.
+> **Wichtig:** Die App ist ein Hilfsmittel zur Selbsthilfe und ersetzt keine Therapie und keine ärztliche Hilfe. In akuten Krisen: **Notruf 112** oder **TelefonSeelsorge 0800 111 0 111** und **0800 111 0 222** (kostenlos, rund um die Uhr).
 
-## Einrichtung (einmalig)
+## Was die App kann
 
-### 1. Datenbank anlegen
-1. Supabase öffnen, Projekt wählen, links **SQL Editor**.
-2. Den Inhalt von [`supabase/schema.sql`](supabase/schema.sql) einfügen und **Run** drücken.
+- **Heute**: Kompass mit dem Tagesmittel der Anspannung (Eintrag per Tipp), Check-ins am Morgen und Abend, Dankbarkeit und „Gut gemacht“ als Ringe, „Richtung für heute“ mit einem kleinen Schritt pro Wert.
+- **Meine Regeln**: eigene Regeln, sortiert nach Lebensbereichen und Situationen, dazu „Mein Nordstern“ mit Werten.
+- **SOS**: Notfall-Skills je nach Anspannung, „Gedanke entschärfen“ in 5 Schritten (ACT), Kontakte und Krisennummern mit einem Tipp erreichbar.
+- **Frühwarnzeichen**: eigene Zeichen mit Gewicht und Hilfe-Schritten. Die App zählt die Punkte der letzten Tage und zeigt eine von drei Stufen (Stabil, Achtsam, Handeln), immer mit Symbol und Wort statt nur Farbe.
+- **Rückblick**: Zeitstrahl, Tagesverlauf als Stimmungsband, Werte-Landkarte im Wochenvergleich und eine Wochenauswertung durch Gemini.
+- **Erinnerungen** per Mail zu festen Zeiten, mit Direktlinks zu Check-in, Dankbarkeit und Wochenrückblick.
 
-### 2. Anmeldung einstellen
-1. **Authentication → URL Configuration**: bei **Site URL** die Adresse der App eintragen (zum Beispiel `https://crank3ahead.github.io/HealthCoach/`) und dieselbe Adresse auch unter **Redirect URLs** hinzufügen.
-2. **Authentication → Sign In / Providers → Email**: aktiviert lassen. Wer nicht per Mail bestätigen will, kann „Confirm email“ ausschalten.
+Die App ist auf Deutsch, für das Handy gebaut und lässt sich zum Home-Bildschirm hinzufügen.
 
-### 3. KI-Funktion (Gemini) einrichten
-1. **Edge Functions → Deploy a new function → Via Editor**.
-2. Name: `ki`. Den Inhalt von [`supabase/functions/ki/index.ts`](supabase/functions/ki/index.ts) einfügen.
-3. In den Einstellungen der Funktion **Verify JWT** ausschalten (die Funktion prüft die Anmeldung selbst).
-4. **Edge Functions → Secrets**: neuen Eintrag `GEMINI_API_KEY` mit deinem Gemini-Schlüssel anlegen. Optional `GEMINI_MODEL` (Standard: `gemini-2.5-flash`).
+## So ist sie gebaut
 
-Der Gemini-Schlüssel steht nur in Supabase, nie im Code.
+Die App ist eine **Google-Apps-Script-Web-App**. Die Daten liegen in einem Google Sheet, der Gemini-Schlüssel in den Skript-Eigenschaften. Damit oben kein blauer Google-Hinweis erscheint, bettet eine kleine Hülle auf GitHub Pages die App ein: `https://crank3ahead.github.io/HealthCoach/kompass/`. Sie braucht den persönlichen Link aus der App (Zahnrad → Auf den Startbildschirm).
 
-### 4. Konto anlegen und Daten übernehmen
-1. Die App öffnen und **Konto anlegen**.
-2. Danach im SQL Editor die Datei `datenuebernahme.sql` ausführen (liegt nicht im Repository, weil sie persönliche Daten enthält). Sie trägt deine Skills, Einträge und Regeln aus den Google Sheets ein und kann gefahrlos mehrfach laufen.
+Einrichtung, Tabellenblätter, Direktlinks und die automatische Bereitstellung stehen in [`apps-script/README.md`](apps-script/README.md).
 
-### 5. Aufs Handy
-- **iPhone**: Adresse in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
-- **Android**: in Chrome öffnen → Menü → „App installieren“.
-
-## Am Rechner bearbeiten
-Alle Listen (Regeln, Skills, Bereiche, Situationen, Einträge) lassen sich in Supabase unter **Table Editor** wie eine Tabelle bearbeiten. Änderungen erscheinen beim nächsten Öffnen der App.
-
-## Aufbau
-| Datei | Inhalt |
+| Datei oder Ordner | Inhalt |
 |---|---|
-| `index.html`, `css/app.css`, `js/app.js` | die App |
-| `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb und Installation |
-| `supabase/schema.sql` | Tabellen und Zugriffsschutz |
-| `supabase/functions/ki/` | Server-Funktion für Gemini |
-| `.github/workflows/pages.yml` | Veröffentlichung über GitHub Pages |
+| `apps-script/Code.gs` | Server-Seite: Sheet-Zugriff, Gemini, Erinnerungen, Zugangsschlüssel |
+| `apps-script/Index.html` | Grundgerüst der Oberfläche, bindet die Teile unten ein |
+| `apps-script/App*.html` | Programm der Oberfläche in Teilen: Kern, Frühwarnzeichen, Kompass, ACT, Start (ohne eigenes `<script>`, Index.html fasst sie zusammen) |
+| `apps-script/Styles*.html` | Gestaltung in Teilen: Grundlage, Frühwarnzeichen, Kompass, ACT, Barrierefreiheit |
+| `apps-script/appsscript.json`, `.claspignore` | Projekt-Einstellungen für Apps Script und clasp |
+| `kompass/` | Hülle ohne Google-Hinweis (GitHub Pages) |
+| `icons/` | App-Symbole für Home-Bildschirm und Hülle |
+| `index.html` | leitet die alte Adresse zur Hülle weiter |
+| `sw.js` | räumt auf Geräten mit der früheren App den alten Zwischenspeicher ab |
+| `.github/workflows/pages.yml` | veröffentlicht Hülle, Weiterleitung und Symbole auf GitHub Pages |
+| `.github/workflows/apps-script.yml` | stellt `apps-script/` nach jedem Merge per clasp bereit |
 
-Der Supabase-Schlüssel in `js/app.js` ist der öffentliche „publishable“ Schlüssel. Er darf im Code stehen; die Daten schützt der Zugriffsschutz (Row Level Security) in der Datenbank.
+Persönliche Daten (Datenübernahme-Dateien, Schlüssel) liegen nie im Repository.
+
+## Frühere Supabase-Variante
+
+Bis November 2026 gab es zusätzlich eine eigenständige PWA mit Supabase als Datenbank. Sie ist aus `main` entfernt, liegt aber weiter in der Git-Historie und im Branch `app-v1`.

@@ -12,6 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Kompass">
   <title>Lebenskompass</title>
+  <!-- Verbindung zu Google schon aufbauen, während die Hülle noch lädt -->
+  <link rel="preconnect" href="https://script.google.com">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../icons/icon-192.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
@@ -44,16 +46,16 @@
   <script>
   (function () {
     var q = new URLSearchParams(location.search);
-    var gespeichert = {};
-    try { gespeichert = JSON.parse(localStorage.getItem('kompass_huelle')) || {}; } catch (e) {}
-    var a = q.get('a') || gespeichert.a || '';
-    var k = q.get('k') || gespeichert.k || '';
+    // Der Schlüssel wird bewusst nicht im Browser gespeichert: Andere Seiten unter
+    // crank3ahead.github.io könnten ihn sonst lesen. Ein früher gespeicherter wird entfernt.
+    try { localStorage.removeItem('kompass_huelle'); } catch (e) {}
+    var a = q.get('a') || '';
+    var k = q.get('k') || '';
     if (!/^[A-Za-z0-9_-]{20,}$/.test(a) || !/^[A-Za-z0-9]{20,}$/.test(k)) {
       document.getElementById('laden').hidden = true;
       document.getElementById('fehlt').hidden = false;
       return;
     }
-    try { localStorage.setItem('kompass_huelle', JSON.stringify({ a: a, k: k })); } catch (e) {}
 
     var src = 'https://script.google.com/macros/s/' + a + '/exec?k=' + encodeURIComponent(k);
     var v = q.get('v'), p = q.get('p');
