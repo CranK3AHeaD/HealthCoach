@@ -22,19 +22,19 @@ const SCHEMA = {
   Reflexionen: ['id', 'regelId', 'datum', 'wirkung', 'notiz'],
   Skills:      ['id', 'titel', 'kategorie', 'ansatz', 'einsatz', 'dauer', 'von', 'bis', 'diskret',
                 'material', 'hinweis', 'favorit', 'schritte', 'wirkung', 'ausloeser', 'quelle', 'status'],
-  SkillLog:    ['id', 'skillId', 'datum', 'vorher', 'nachher', 'sterne', 'notiz', 'ausloeser'],
+  SkillLog:    ['id', 'skillId', 'datum', 'vorher', 'nachher', 'sterne', 'notiz', 'ausloeser', 'zeichen'],
   Dankbarkeit: ['id', 'datum', 'nr', 'text'],
   GutGemacht:  ['id', 'datum', 'nr', 'text'],
   CheckIns:    ['id', 'datum', 'art', 'schlaf', 'energie', 'stimmung', 'tag', 'notiz'],
   Fruehwarnzeichen: ['id', 'name', 'kategorie', 'woran', 'gewicht', 'alarm', 'hilfe', 'skill', 'auto', 'reihenfolge'],
   FwEintraege: ['id', 'datum', 'zeichen', 'staerke'],
-  FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr'],
+  FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr', 'achtsamTag', 'handelnTag'],
   WerteSchritte: ['id', 'datum', 'wertId', 'text', 'status'],
   WerteCheck:  ['id', 'woche', 'wertId', 'wert'],
   Entschaerft: ['id', 'datum', 'gedanke', 'geschichte', 'vorher', 'nachher', 'wertId']
 };
 
-const SCHEMA_VERSION = '6';
+const SCHEMA_VERSION = '7';
 
 const ZIELE = ['kompass', 'sos', 'dank', 'woche', 'rueckblick', 'checkin', 'fwz', 'gut'];
 

@@ -32,18 +32,22 @@ var FW_START = [
 ];
 var FW_VORSCHLAG = ['Appetit verändert', 'Konzentration lässt nach', 'Mehr Alkohol', 'Termine vergessen', 'Kopf- oder Bauchschmerzen', 'Hobbys liegen lassen'];
 var FW = { tab: 'stand' };
-var FWG = { achtsam: 12, handeln: 20, tage: 3 };
+/* Grenzen gelten pro Tag (Tagespunkte). Eine Stufe gilt erst, wenn sie an der Mehrheit
+   der letzten Tage erreicht ist (bei 3 Tagen: an 2 von 3). Gespeichert in eigenen
+   Spalten achtsamTag/handelnTag, damit alte 3-Tages-Summen nicht falsch gelesen werden. */
+var FWG_STD = { achtsam: 15, handeln: 30, tage: 3 };
+var FWG = { achtsam: 15, handeln: 30, tage: 3 };
 var FW_KONTAKT = { person: '', personNr: '', praxis: '', praxisNr: '' };
 /* Grenzen und Kontakte aus dem Sheet lesen. Ältere Werte, die nur auf dem Gerät lagen, dienen als Rückfall. */
 function fwEinstLaden() {
   var r = (D.FwEinstellungen || []).find(function (x) { return x.id === 'einstellungen'; });
   var g = r || ls('lk_fw_grenzen') || {}, k = r || ls('lk_fw_kontakte') || {};
-  FWG = { achtsam: +g.achtsam || 12, handeln: +g.handeln || 20, tage: +g.tage || 3 };
+  FWG = { achtsam: +g.achtsamTag || FWG_STD.achtsam, handeln: +g.handelnTag || FWG_STD.handeln, tage: +g.tage || FWG_STD.tage };
   FW_KONTAKT = { person: k.person || '', personNr: k.personNr || '', praxis: k.praxis || '', praxisNr: k.praxisNr || '' };
 }
 function fwEinstSpeichern() {
   sichere('FwEinstellungen', {
-    id: 'einstellungen', achtsam: String(FWG.achtsam), handeln: String(FWG.handeln), tage: String(FWG.tage),
+    id: 'einstellungen', achtsamTag: String(FWG.achtsam), handelnTag: String(FWG.handeln), tage: String(FWG.tage),
     person: FW_KONTAKT.person, personNr: FW_KONTAKT.personNr, praxis: FW_KONTAKT.praxis, praxisNr: FW_KONTAKT.praxisNr
   });
 }
@@ -139,26 +143,47 @@ function fwSetzeListe(l, st) {
     staerke: Object.keys(st).map(function (id) { return id + ':' + st[id]; }).join(',')
   });
 }
-/* Punkte: Gewicht mal Stärke geteilt durch 3. Bei Stärke 3 bleibt alles wie bisher (leicht 1, mittel 2, stark 3). */
-function fwPunkteZ(id, s) { var z = fwZ(id); return z ? z.g * (s || FW_ST_STD) / FW_ST_STD : 0; }
+/* Punkte: Gewicht (1 bis 3) mal Stärke (1 bis 5). Ein Zeichen bringt also 1 bis 15 Punkte am Tag.
+   Mehrere Einträge am selben Tag zählen nicht doppelt: pro Zeichen gilt die stärkste Angabe des Tages. */
+function fwPunkteZ(id, s) { var z = fwZ(id); return z ? z.g * (s || FW_ST_STD) : 0; }
 function fwPunkte(l) { return l.reduce(function (s, id) { return s + fwPunkteZ(id, l.st && l.st[id]); }, 0); }
 function fwRund(p) { return Math.round(p); }
 function fwKomma(p) { return String(Math.round(p * 10) / 10).replace('.', ','); }
 function fwTage() { return fwC().tage; }
+/* Stufe eines einzelnen Tages nach seinen Punkten */
+function fwTagStufe(p) { return p >= FWG.handeln ? 'handeln' : p >= FWG.achtsam ? 'achtsam' : 'stabil'; }
+/* Wie viele Tage im Zeitraum eine Stufe erreichen müssen: die Mehrheit (3 Tage: 2, 5 Tage: 3) */
+function fwMehrheit() { return Math.floor(FWG.tage / 2) + 1; }
+/* Bewertung:
+   - Handeln, wenn an der Mehrheit der letzten Tage die Handeln-Grenze erreicht ist, oder bei einem Alarmzeichen.
+   - Achtsam, wenn an der Mehrheit der Tage die Achtsam-Grenze erreicht ist, wenn heute allein schon
+     die Handeln-Grenze erreicht ist, oder wenn ein Zeichen 3 Tage in Folge mindestens „mittel“ war.
+   - sonst Stabil.
+   Ein einzelner schwerer Tag macht also Achtsam, aber noch nicht Handeln. */
 function fwBewertung(i, t) {
   t = t || fwTage(); if (i == null) i = t.length - 1;
-  var sum = 0; for (var k = Math.max(0, i - FWG.tage + 1); k <= i; k++) sum += fwPunkte(t[k]);
+  var tage = [];
+  for (var k = Math.max(0, i - FWG.tage + 1); k <= i; k++) { var p = fwPunkte(t[k]); tage.push({ i: k, p: p, s: fwTagStufe(p) }); }
+  var nA = tage.filter(function (x) { return x.s !== 'stabil'; }).length, nH = tage.filter(function (x) { return x.s === 'handeln'; }).length;
+  var mehr = fwMehrheit(), heuteP = tage[tage.length - 1].p, heuteS = fwTagStufe(heuteP);
   var alarm = t[i].some(function (id) { var z = fwZ(id); return z && z.alarm; });
   var serie = null, stark = null, steigt = null;
   if (i >= 2) t[i].forEach(function (id) {
     if (t[i - 1].indexOf(id) === -1 || t[i - 2].indexOf(id) === -1) return;
     var a = t[i - 2].st[id], b = t[i - 1].st[id], c = t[i].st[id];
-    if (!serie) serie = id;
+    if (!serie && a >= 3 && b >= 3 && c >= 3) serie = id;
     if (!stark && a >= 4 && b >= 4 && c >= 4) stark = id;
     if (!steigt && a < b && b < c) steigt = id;
   });
-  var s = alarm || sum >= FWG.handeln ? 'handeln' : (sum >= FWG.achtsam || serie) ? 'achtsam' : 'stabil';
-  return { sum: fwRund(sum), s: s, alarm: alarm, serie: serie, stark: stark, steigt: steigt };
+  var s, grund;
+  if (alarm) { s = 'handeln'; grund = 'Ein Alarmzeichen ist da.'; }
+  else if (nH >= mehr) { s = 'handeln'; grund = 'An ' + nH + ' von ' + tage.length + ' Tagen ' + FWG.handeln + ' Punkte oder mehr.'; }
+  else if (nA >= mehr) { s = 'achtsam'; grund = 'An ' + nA + ' von ' + tage.length + ' Tagen ' + FWG.achtsam + ' Punkte oder mehr.'; }
+  else if (heuteS === 'handeln') { s = 'achtsam'; grund = 'Heute ist ein schwerer Tag. Bleibt es morgen so, wird es Handeln.'; }
+  else if (serie) { s = 'achtsam'; grund = '„' + fwZ(serie).name + '“ ist den 3. Tag in Folge mittel oder stärker.'; }
+  else { s = 'stabil'; grund = nA ? 'Nur ' + nA + ' von ' + tage.length + ' Tagen über der Achtsam-Grenze. Das ist noch kein Muster.' : 'Kein Tag über der Achtsam-Grenze.'; }
+  if (s === 'achtsam' && heuteS === 'handeln' && grund.indexOf('schwerer Tag') === -1) grund += ' Heute allein liegt über der Handeln-Grenze. Bleibt es morgen so, wird es Handeln.';
+  return { sum: fwRund(heuteP), heute: heuteP, tage: tage, mehr: mehr, s: s, grund: grund, alarm: alarm, serie: serie, stark: stark, steigt: steigt };
 }
 /* Reihenfolge innerhalb eines Bereichs ändern (dir: -1 nach oben, 1 nach unten) */
 function fwSchiebe(id, dir) {
@@ -214,10 +239,100 @@ function fwStartKarte() {
       svg('pfeil').replace('<svg', '<svg class="pfeil"') + '</button>';
   }
   var b = fwBewertung(), n = fwHeute().length;
-  var sub = b.serie ? '„' + fwZ(b.serie).name + '“ den 3. Tag in Folge' : n + ' Zeichen heute · ' + b.sum + ' Punkte in ' + FWG.tage + ' Tagen';
+  var sub = n + ' Zeichen heute · ' + b.sum + ' Punkte';
   return '<button class="fw-karte" data-act="fwOeffne" data-id="stand" data-s="' + b.s + '">' + fwSym(b.s) +
     '<span class="fw-txt"><span class="fw-tt">Frühwarnzeichen</span><span class="fw-st">' + FW_STUFE[b.s].t + '</span><small>' + esc(sub) + '</small></span>' +
     svg('pfeil').replace('<svg', '<svg class="pfeil"') + '</button>';
+}
+
+/* Die letzten Tage als kleine Kacheln: Punkte und Stufe je Tag, darunter der Grund für die Stufe */
+function fwTagePunkte(b) {
+  var n = b.tage.length, letzte = fwTage().length - 1;
+  return '<div class="fw-tage" aria-label="Punkte der letzten ' + n + ' Tage">' + b.tage.map(function (x) {
+    var zur = letzte - x.i, d = new Date(); d.setDate(d.getDate() - zur);
+    var name = zur === 0 ? 'heute' : zur === 1 ? 'gestern' : d.toLocaleDateString('de-DE', { weekday: 'short' });
+    return '<span class="fw-tag" data-s="' + x.s + '"><small>' + name + '</small><b>' + fwRund(x.p) + '</b><svg viewBox="0 0 24 24" aria-label="' + FW_STUFE[x.s].t + '">' + FW_STUFE[x.s].sym + '</svg></span>';
+  }).join('') + '</div><p class="fw-grund">' + esc(b.grund) + '</p>';
+}
+/* „fw-gruebeln:4,fw-rueckzug:2“ als lesbarer Text: „Grübeln 4/5, Ziehe mich zurück 2/5“ */
+function fwZeichenText(t) {
+  return String(t || '').split(',').map(function (p) {
+    var i = p.lastIndexOf(':'), id = (i > 0 ? p.slice(0, i) : p).trim(), z = id && fwZ(id);
+    return z ? z.name + (i > 0 ? ' ' + p.slice(i + 1) + '/5' : '') : '';
+  }).filter(Boolean).join(', ');
+}
+AKT.fwGrenzenStd = function () { FWG = Object.assign({}, FWG_STD); fwEinstSpeichern(); render(true); toast('Empfohlene Grenzen gesetzt'); };
+
+/* =========================================================
+   Frühwarnzeichen beim Anspannungs-Eintrag (Kompass)
+   Wie im Abend-Check-in: Zeichen antippen, darunter die Stärke 1 bis 5.
+   Gespeichert wird beim Eintragen: im SkillLog-Eintrag (Spalte „zeichen“) und
+   im Tageseintrag, dort zählt pro Zeichen die stärkste Angabe des Tages.
+   ========================================================= */
+var FW_KO = { l: [], s: {} };
+function fwKoAuf() { var v = ls('lk_fw_ko_auf'); return v == null ? true : !!v; }
+function fwKompassTeil() {
+  if (!D.Fruehwarnzeichen.length) return '';
+  var tagL = fwHeute(), auf = fwKoAuf();
+  return '<div class="fw-ko' + (auf ? ' auf' : '') + '" id="fwKo"><button type="button" class="fw-ko-k" data-act="fwKoAuf" aria-expanded="' + auf + '">' +
+    '<span>Frühwarnzeichen jetzt <small>optional</small></span><b id="fwKoN">' + (FW_KO.l.length ? FW_KO.l.length + ' gewählt' : '') + '</b></button>' +
+    '<div class="fw-ko-in"><div class="chips">' + fwListe().map(function (z) {
+      var an = FW_KO.l.indexOf(z.id) > -1, war = tagL.indexOf(z.id) > -1;
+      return '<button type="button" class="chip klein' + (an ? ' an' : '') + (war ? ' war' : '') + '" data-act="fwKo" data-id="' + esc(z.id) + '"' + (war ? ' title="Heute schon eingetragen: ' + FW_ST[tagL.st[z.id] - 1] + '"' : '') + '>' + esc(z.name) + '</button>';
+    }).join('') + '</div>' +
+    (tagL.length ? '<p class="fw-ko-war">Punkt am Zeichen: heute schon eingetragen. Es zählt die stärkste Angabe des Tages.</p>' : '') +
+    '<div class="fw-ci-st" id="fwKoSt" aria-live="polite">' + fwKoStHtml() + '</div></div></div>';
+}
+function fwKoStHtml() {
+  if (!FW_KO.l.length) return '';
+  var tagL = fwHeute();
+  return '<p class="fw-ci-frage">Wie stark ist es gerade?</p>' + FW_KO.l.map(function (id) {
+    var z = fwZ(id); if (!z) return '';
+    var eigen = FW_KO.s[id], war = tagL.indexOf(id) > -1 ? tagL.st[id] : 0;
+    return '<div class="fw-ci-z" data-id="' + esc(id) + '"><span class="fw-ci-n">' + esc(z.name) + '<small>' + (eigen ? FW_ST[eigen - 1] : 'noch offen, zählt als 3') + (war ? ' · heute bisher ' + war : '') + '</small></span>' +
+      '<span class="fw-ci-p" role="radiogroup" aria-label="Stärke ' + esc(z.name) + '">' + [1, 2, 3, 4, 5].map(function (v) {
+        return '<button type="button" role="radio" aria-checked="' + (eigen === v) + '" data-act="fwKoSt" data-id="' + esc(id) + '" data-v="' + v + '" class="' + (eigen === v ? 'an' : !eigen && v === FW_ST_STD ? 'vor' : '') + '" aria-label="' + v + ', ' + FW_ST[v - 1] + '">' + v + '</button>';
+      }).join('') + '</span></div>';
+  }).join('');
+}
+function fwKoNeu(neuId) {
+  var el = $('#fwKoSt'); if (!el) return;
+  el.innerHTML = fwKoStHtml();
+  var n = $('#fwKoN'); if (n) n.textContent = FW_KO.l.length ? FW_KO.l.length + ' gewählt' : '';
+  if (neuId) { var r = el.querySelector('.fw-ci-z[data-id="' + neuId + '"]'); if (r) { r.classList.add('neu'); r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+}
+AKT.fwKoAuf = function (d, el) {
+  var box = $('#fwKo'); if (!box) return;
+  var auf = !box.classList.contains('auf');
+  box.classList.toggle('auf', auf); el.setAttribute('aria-expanded', auf); ls('lk_fw_ko_auf', auf);
+};
+AKT.fwKo = function (d, el) {
+  var i = FW_KO.l.indexOf(d.id);
+  if (i > -1) { FW_KO.l.splice(i, 1); delete FW_KO.s[d.id]; } else FW_KO.l.push(d.id);
+  el.classList.toggle('an', i === -1);
+  fwKoNeu(i === -1 ? d.id : null);
+};
+AKT.fwKoSt = function (d) {
+  if (FW_KO.l.indexOf(d.id) === -1) return;
+  FW_KO.s[d.id] = +d.v;
+  fwKoNeu();
+};
+/* Beim Eintragen: Text für die SkillLog-Spalte „zeichen“ und Übernahme in den Tageseintrag */
+function fwKoText() {
+  return FW_KO.l.filter(function (id) { return !!fwZ(id); }).map(function (id) { return id + ':' + (FW_KO.s[id] || FW_ST_STD); }).join(',');
+}
+function fwKoUebernehmen() {
+  var l = FW_KO.l.filter(function (id) { return !!fwZ(id); });
+  if (!l.length) { FW_KO = { l: [], s: {} }; return 0; }
+  var tag = fwManuell(heute()).slice(), st = fwStaerken(heute());
+  l.forEach(function (id) {
+    if (tag.indexOf(id) === -1) tag.push(id);
+    var v = FW_KO.s[id] || FW_ST_STD;
+    if (!st[id] || v > st[id]) st[id] = v;
+  });
+  fwSetzeListe(tag, st);
+  FW_KO = { l: [], s: {} };
+  return l.length;
 }
 
 var FW_ICON_WARN = '<svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.1"/></svg>';
@@ -252,11 +367,12 @@ function fwReglerAnzeige() {
 var FW_TAB = {};
 FW_TAB.stand = function () {
   if (!D.Fruehwarnzeichen.length) return fwLeer();
-  var b = fwBewertung(), max = FWG.handeln + 6, l = fwHeute();
+  var b = fwBewertung(), max = Math.round(FWG.handeln * 1.4), l = fwHeute();
   var html = '<div class="fw-ampel" data-s="' + b.s + '">' + fwSym(b.s, true) +
     '<div><p class="fw-st">' + FW_STUFE[b.s].t + '</p><p>' + FW_STUFE[b.s].x + '</p></div>' + fwStufen(b.s) +
     '<div class="fw-meter"><div class="fw-bar"><span style="width:' + Math.min(100, b.sum / max * 100) + '%"></span><b style="left:' + (FWG.achtsam / max * 100) + '%"></b><b style="left:' + (FWG.handeln / max * 100) + '%"></b></div>' +
-    '<div class="fw-leg"><span><b>' + b.sum + ' Punkte</b> in ' + FWG.tage + ' Tagen</span><span>Achtsam ab ' + FWG.achtsam + ', Handeln ab ' + FWG.handeln + '</span></div></div></div>';
+    '<div class="fw-leg"><span><b>' + b.sum + ' Punkte</b> heute</span><span>Achtsam ab ' + FWG.achtsam + ', Handeln ab ' + FWG.handeln + '</span></div></div>' +
+    fwTagePunkte(b) + '</div>';
   if (b.alarm) html += '<div class="fw-hinweis handeln">' + FW_ICON_WARN + '<span>Heute ist ein Alarmzeichen dabei. Dafür springt die Stufe sofort auf Handeln.</span></div>';
   if (b.stark) html += '<div class="fw-hinweis">' + FW_ICON_WARN + '<span><b>' + esc(fwZ(b.stark).name) + '</b> liegt jetzt den 3. Tag in Folge bei 4 oder mehr.</span></div>';
   else if (b.steigt) html += '<div class="fw-hinweis">' + FW_ICON_WARN + '<span><b>' + esc(fwZ(b.steigt).name) + '</b> wird seit 3 Tagen stärker.</span></div>';
@@ -289,7 +405,7 @@ FW_TAB.check = function () {
     });
     html += '</div>';
   });
-  html += '<div class="fw-summe" data-s="' + b.s + '">' + fwSym(b.s) + '<span>Heute <b>' + fwRund(fwPunkte(fwHeute())) + '</b>, zusammen <b>' + b.sum + ' Punkte</b>: ' + FW_STUFE[b.s].t + '</span><button data-act="fwTab" data-id="stand">Fertig</button></div>';
+  html += '<div class="fw-summe" data-s="' + b.s + '">' + fwSym(b.s) + '<span>Heute <b>' + b.sum + ' Punkte</b>, Stufe: ' + FW_STUFE[b.s].t + '</span><button data-act="fwTab" data-id="stand">Fertig</button></div>';
   return html;
 };
 FW_TAB.zeichen = function () {
@@ -323,19 +439,21 @@ FW_TAB.plan = function () {
     KRISE_NR.map(function (k) { return '<a class="fw-kontakt" href="' + telHref(k.nr) + '"><span>' + esc(k.name) + '</span><small>' + esc(k.info) + '</small><b>' + svg('telefon') + esc(k.nr) + '</b></a>'; }).join('') +
     '<button class="fw-sos" data-act="fwSos">Zum SOS</button></section>';
   html += '<h3>Meine Grenzen</h3><div class="fw-regler">' +
-    '<div><label for="fwAchtsam"><span>Achtsam ab</span><b id="fwAchtsamW">' + FWG.achtsam + ' Punkten</b></label><input id="fwAchtsam" type="range" min="4" max="30" value="' + FWG.achtsam + '"></div>' +
-    '<div><label for="fwHandeln"><span>Handeln ab</span><b id="fwHandelnW">' + FWG.handeln + ' Punkten</b></label><input id="fwHandeln" type="range" min="6" max="40" value="' + FWG.handeln + '"></div>' +
+    '<div><label for="fwAchtsam"><span>Achtsam ab</span><b id="fwAchtsamW">' + FWG.achtsam + ' Punkten</b></label><input id="fwAchtsam" type="range" min="5" max="45" value="' + FWG.achtsam + '"></div>' +
+    '<div><label for="fwHandeln"><span>Handeln ab</span><b id="fwHandelnW">' + FWG.handeln + ' Punkten</b></label><input id="fwHandeln" type="range" min="10" max="75" value="' + FWG.handeln + '"></div>' +
     '<div><label for="fwTage"><span>Zeitraum</span><b id="fwTageW">' + FWG.tage + ' Tage</b></label><input id="fwTage" type="range" min="1" max="7" value="' + FWG.tage + '"></div>' +
-    '<p class="leise" style="margin:0;font-size:13.5px">Leicht zählt 1, mittel 2, stark 3 Punkte, wenn die Stärke 3 ist. Bei Stärke 5 zählt ein Zeichen das 1,7-Fache, bei Stärke 1 ein Drittel. Ein Zeichen 3 Tage in Folge macht mindestens Achtsam, ein Alarmzeichen sofort Handeln.</p></div>';
+    '<p class="leise" style="margin:0;font-size:13.5px">Jedes Zeichen zählt Gewicht mal Stärke: ein mittleres Zeichen (Gewicht 2) bei Stärke 3 bringt 6 Punkte, bei Stärke 5 bringt es 10. Die Grenzen gelten pro Tag. Eine Stufe gilt erst, wenn sie an ' + fwMehrheit() + ' von ' + FWG.tage + ' Tagen erreicht ist. Ein einzelner schwerer Tag macht Achtsam, ein Zeichen 3 Tage in Folge ab „mittel“ ebenfalls. Ein Alarmzeichen macht sofort Handeln.</p>' +
+    (FWG.achtsam !== FWG_STD.achtsam || FWG.handeln !== FWG_STD.handeln || FWG.tage !== FWG_STD.tage ? '<button class="btn ghost" data-act="fwGrenzenStd" style="margin-top:4px">Empfohlene Werte (' + FWG_STD.achtsam + ' / ' + FWG_STD.handeln + ' / ' + FWG_STD.tage + ' Tage)</button>' : '') + '</div>';
   return html;
 };
 FW_TAB.verlauf = function () {
   var t = fwTage(), n = t.length, W = 340, H = 190, L = 26, R = 6, T = 10, B = 30, cw = (W - L - R) / n;
-  var maxP = Math.max(16, Math.ceil(Math.max.apply(null, t.map(fwPunkte)) / 4) * 4);
+  var maxP = Math.ceil(Math.max(FWG.handeln + 5, Math.max.apply(null, t.map(fwPunkte))) / 20) * 20;
   var y = function (v) { return T + (H - T - B) * (1 - v / maxP); };
   var col = { stabil: 'var(--fw-stabil)', achtsam: 'var(--fw-achtsam)', handeln: 'var(--fw-handeln)' };
   var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Punkte pro Tag, letzte 14 Tage">';
   [0, 1, 2, 3].map(function (k) { return k * maxP / 4 >> 0; }).forEach(function (v) { s += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>'; });
+  [['achtsam', FWG.achtsam], ['handeln', FWG.handeln]].forEach(function (g) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g[1]) + '" y2="' + y(g[1]) + '" style="stroke:var(--fw-' + g[0] + ');stroke-dasharray:3 3;opacity:.7"/>'; });
   t.forEach(function (tag, i) {
     var p = fwPunkte(tag), b = fwBewertung(i, t), x = L + i * cw + cw * .18, w = cw * .64;
     if (p > 0) s += '<rect x="' + x + '" y="' + y(p) + '" width="' + w + '" height="' + (y(0) - y(p)) + '" rx="3" style="fill:' + col[b.s] + ';stroke:none"/>';
@@ -346,7 +464,7 @@ FW_TAB.verlauf = function () {
   });
   s += '</svg>';
   if (!D.Fruehwarnzeichen.length) return fwLeer();
-  var html = '<p class="leise" style="margin-top:0">Die letzten 14 Tage. Jeder Balken zeigt die Punkte eines Tages, Farbe und Zeichen die Stufe.</p>';
+  var html = '<p class="leise" style="margin-top:0">Die letzten 14 Tage. Jeder Balken zeigt die Punkte eines Tages, Farbe und Zeichen die Stufe. Die gestrichelten Linien sind deine Grenzen.</p>';
   html += '<div class="fw-chart">' + s + '<div class="fw-leg2"><span><i class="fw-dot stabil"></i>Stabil</span><span style="color:var(--fw-achtsam)">▲ <span style="color:var(--muted)">Achtsam</span></span><span style="color:var(--fw-handeln)">◆ <span style="color:var(--muted)">Handeln</span></span></div></div>';
   var c = {}, sum = {}; t.forEach(function (d) { d.forEach(function (id) { c[id] = (c[id] || 0) + 1; sum[id] = (sum[id] || 0) + d.st[id]; }); });
   var oben = Object.keys(c).filter(function (id) { return fwZ(id); });

@@ -1091,6 +1091,7 @@ function anspKopf() {
     '<input type="range" id="anspRegler" min="0" max="10" value="' + v + '" aria-label="Anspannung von 0 bis 10">' +
     '<div class="skala"><span>0 ruhig</span><span>10 am Limit</span></div>' +
     '<input type="text" id="anspNotiz" maxlength="200" placeholder="Notiz: Was ist gerade los? (optional)" value="' + esc(TRACK.notiz) + '">' +
+    fwKompassTeil() +
     '<button class="btn primaer" data-act="anspEintragen">' + svg('haken') + 'Eintragen</button>' +
     tagesVerlauf() + '</div>';
   return html;
@@ -1304,7 +1305,7 @@ function kiWoche() {
     if (!ki) throw { code: 'not_granted' };
     var w = wochenDaten();
     var daten = {
-      anspannung: anspLog().filter(function (x) { return w.tage.some(function (t) { return t.tag === tagIso(new Date(x.datum)); }); }).map(function (x) { var d = new Date(x.datum); return { zeit: d.toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' }), wert: x.vorher, nachher: x.nachher, skill: x.skillId ? (skill(x.skillId) || {}).titel : '', notiz: x.notiz }; }),
+      anspannung: anspLog().filter(function (x) { return w.tage.some(function (t) { return t.tag === tagIso(new Date(x.datum)); }); }).map(function (x) { var d = new Date(x.datum); return { zeit: d.toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' }), wert: x.vorher, nachher: x.nachher, skill: x.skillId ? (skill(x.skillId) || {}).titel : '', notiz: x.notiz, fruehwarnzeichen: fwZeichenText(x.zeichen) }; }),
       checkins: w.checkins.map(function (c) { return { tag: new Date(c.datum + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long' }), art: c.art, schlaf: c.schlaf, energie: c.energie, stimmung: c.stimmung, tag_gesamt: c.tag, notiz: c.notiz }; }),
       dankbarkeit: w.dank.map(function (x) { return x.text; }),
       gut_gemacht: w.gut.map(function (x) { return x.text; }),
@@ -1435,7 +1436,7 @@ function zeitstrahl() {
   var ev = [];
   D.SkillLog.forEach(function (x) {
     var s = x.skillId ? skill(x.skillId) : null;
-    ev.push({ art: s ? 'skill' : 'ansp', zeit: x.datum, titel: s ? s.titel : 'Anspannung ' + x.vorher, sub: s ? 'Anspannung ' + x.vorher + (x.nachher !== '' && x.nachher != null ? ' → ' + x.nachher : '') + (x.sterne ? ' · ' + '★'.repeat(x.sterne) : '') : '', notiz: x.notiz, wert: x.vorher });
+    ev.push({ art: s ? 'skill' : 'ansp', zeit: x.datum, titel: s ? s.titel : 'Anspannung ' + x.vorher, sub: s ? 'Anspannung ' + x.vorher + (x.nachher !== '' && x.nachher != null ? ' → ' + x.nachher : '') + (x.sterne ? ' · ' + '★'.repeat(x.sterne) : '') : fwZeichenText(x.zeichen), notiz: x.notiz, wert: x.vorher });
   });
   D.CheckIns.forEach(function (c) {
     ev.push({ art: 'checkin', zeit: c.datum + (c.art === 'morgen' ? 'T07:00:00' : 'T21:00:00'), titel: CHECK[c.art].titel, sub: (c.schlaf ? 'Schlaf ' + c.schlaf + ' · ' : '') + 'Stimmung ' + c.stimmung + ' · Energie ' + c.energie, notiz: c.notiz });
@@ -1694,9 +1695,11 @@ var AKT = {
   eriTest: function () { toast('Ich schicke die Test-Mail …'); rufe('testErinnerung').then(function (m) { toast('Test-Mail an ' + m + ' verschickt.'); }).catch(function (e) { toast('Mail ging nicht raus: ' + (e && e.message || e)); }); },
   anspEintragen: function () {
     var v = TRACK.v;
-    sichere('SkillLog', { skillId: '', datum: new Date().toISOString(), vorher: v, nachher: '', sterne: 0, notiz: TRACK.notiz.trim() });
+    var fz = fwKoText();
+    sichere('SkillLog', { skillId: '', datum: new Date().toISOString(), vorher: v, nachher: '', sterne: 0, notiz: TRACK.notiz.trim(), zeichen: fz });
+    var nz = fwKoUebernehmen();
     TRACK.notiz = ''; TRACK.notizAuf = false; SOS.a = v;
-    toast('Anspannung ' + v + ' eingetragen');
+    toast('Anspannung ' + v + (nz ? ' und ' + (nz === 1 ? 'ein Frühwarnzeichen' : nz + ' Frühwarnzeichen') : '') + ' eingetragen');
     render(true);
   },
   anspSOS: function () { var l = letzteAnsp(); if (l) SOS.a = +l.vorher; geh('sos'); },

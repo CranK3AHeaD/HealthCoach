@@ -269,9 +269,11 @@ function actFwStern() {
 }
 AKT.actAnspAuf = function () {
   var v = TRACK.v == null ? 4 : TRACK.v;
+  FW_KO = { l: [], s: {} };
   oeffneModal('<div class="act-ansp-modal"><h2>Wie angespannt bist du gerade?</h2><div class="act-gross" id="actMZ" style="color:' + ANSP_FARBE[v] + '">' + v + '</div><div class="act-wort" id="actMW">' + WORT[v] + '</div>' +
     '<input type="range" id="actMRegler" min="0" max="10" value="' + v + '" aria-label="Anspannung von 0 bis 10"><div class="skala"><span>0 ruhig</span><span>10 am Limit</span></div>' +
     '<input type="text" id="actMNotiz" maxlength="200" placeholder="Notiz: Was ist gerade los? (optional)" value="' + esc(TRACK.notiz || '') + '">' +
+    fwKompassTeil() +
     '<div class="aktionen"><button class="btn primaer" id="actMOk">' + svg('haken') + 'Eintragen</button><button class="btn ghost" data-schliessen>Abbrechen</button></div>' +
     '<details class="act-tv"><summary>Verlauf heute</summary>' + tagesVerlauf() + '</details></div>', function (box) {
       var r = $('#actMRegler', box);
