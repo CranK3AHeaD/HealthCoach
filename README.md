@@ -17,7 +17,7 @@ Die App ist auf Deutsch, für das Handy gebaut und lässt sich zum Home-Bildschi
 
 ## So ist sie gebaut
 
-Die App ist eine **Google-Apps-Script-Web-App**. Die Daten liegen in einem Google Sheet, der Gemini-Schlüssel in den Skript-Eigenschaften. Damit oben kein blauer Google-Hinweis erscheint, bettet eine kleine Hülle auf GitHub Pages die App ein: `https://crank3ahead.github.io/HealthCoach/kompass/`. Sie braucht den persönlichen Link aus der App (Zahnrad → Auf den Startbildschirm).
+Die App ist eine **Google-Apps-Script-Web-App**. Die Daten liegen in einem Google Sheet, der Gemini-Schlüssel in den Skript-Eigenschaften. Damit oben kein blauer Google-Hinweis erscheint, bettet eine kleine Hülle auf GitHub Pages die App ein: `https://crank3ahead.github.io/MentalHealthCoach/kompass/`. Sie braucht den persönlichen Link aus der App (Zahnrad → Auf den Startbildschirm).
 
 Einrichtung, Tabellenblätter, Direktlinks und die automatische Bereitstellung stehen in [`apps-script/README.md`](apps-script/README.md).
 
