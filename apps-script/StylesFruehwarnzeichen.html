@@ -159,4 +159,28 @@ html[data-lk="morgen"] { --fw-stabil: #3A6FB0; --fw-achtsam: #9C7414; --fw-hande
 .fw-trend::before { content: '↗ '; color: var(--fw-achtsam); font-weight: 700; }
 .fw-trend[data-r="hoch"] { color: var(--ink-2); }
 .fw-trend[data-r="runter"]::before { content: '↘ '; color: var(--fw-stabil); }
+/* Punkte der letzten Tage (Stand) */
+.fw-tage { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; }
+.fw-tag { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 8px 4px 7px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); --fw-s: var(--fw-stabil); }
+.fw-tag[data-s="achtsam"] { --fw-s: var(--fw-achtsam); }
+.fw-tag[data-s="handeln"] { --fw-s: var(--fw-handeln); }
+.fw-tag small { font-size: 11.5px; color: var(--muted); }
+.fw-tag b { font-size: 17px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.fw-tag svg { width: 16px; height: 16px; color: var(--fw-s); }
+.fw-grund { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+
+/* Frühwarnzeichen beim Anspannungs-Eintrag */
+.fw-ko { margin: 0 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; }
+.fw-ko-k { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.fw-ko-k small { font-weight: 500; color: var(--muted); margin-left: 4px; }
+.fw-ko-k b { margin-left: auto; font-size: 12.5px; color: var(--accent); font-weight: 600; }
+.fw-ko-k::after { content: ''; width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .2s var(--ease); margin: -4px 2px 0 0; }
+.fw-ko.auf .fw-ko-k::after { transform: rotate(-135deg); margin-top: 4px; }
+.fw-ko-in { display: none; padding-bottom: 12px; }
+.fw-ko.auf .fw-ko-in { display: block; }
+.fw-ko .chip { cursor: pointer; }
+.fw-ko .chip.war { position: relative; }
+.fw-ko .chip.war::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.fw-ko-war { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.fw-ko .fw-ci-frage { margin-top: 12px; }
 </style>

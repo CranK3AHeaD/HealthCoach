@@ -9,7 +9,7 @@ Eine persönliche Web-App für den Alltag mit Anspannung und Krisen: Regeln nach
 - **Heute**: Kompass mit dem Tagesmittel der Anspannung (Eintrag per Tipp), Check-ins am Morgen und Abend, Dankbarkeit und „Gut gemacht“ als Ringe, „Richtung für heute“ mit einem kleinen Schritt pro Wert.
 - **Meine Regeln**: eigene Regeln, sortiert nach Lebensbereichen und Situationen, dazu „Mein Nordstern“ mit Werten.
 - **SOS**: Notfall-Skills je nach Anspannung, „Gedanke entschärfen“ in 5 Schritten (ACT), Kontakte und Krisennummern mit einem Tipp erreichbar.
-- **Frühwarnzeichen**: eigene Zeichen mit Gewicht und Hilfe-Schritten. Die App zählt die Punkte der letzten Tage und zeigt eine von drei Stufen (Stabil, Achtsam, Handeln), immer mit Symbol und Wort statt nur Farbe.
+- **Frühwarnzeichen**: eigene Zeichen mit Gewicht, Stärke 1 bis 5 und Hilfe-Schritten, einzutragen im Check, im Abend-Check-in und direkt beim Anspannungs-Eintrag im Kompass. Jeder Tag bekommt Punkte (Gewicht mal Stärke); eine Stufe (Stabil, Achtsam, Handeln) gilt erst, wenn sie an 2 von 3 Tagen erreicht ist. Immer mit Symbol und Wort statt nur Farbe.
 - **Rückblick**: Zeitstrahl, Tagesverlauf als Stimmungsband, Werte-Landkarte im Wochenvergleich und eine Wochenauswertung durch Gemini.
 - **Erinnerungen** per Mail zu festen Zeiten, mit Direktlinks zu Check-in, Dankbarkeit und Wochenrückblick.
 
