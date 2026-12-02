@@ -1,0 +1,274 @@
+/* AppEnergie: Werte & Energie (Energiebilanz)
+   Wird in Index.html zusammen mit den anderen App-Teilen in EINEN gemeinsamen
+   Funktionsbereich eingebunden; alle Teile sehen dieselben Variablen. Kein <script> hier.
+   Muss nach AppAct und vor AppStart eingebunden werden. */
+
+/* =========================================================
+   Energiebilanz: was mir Energie gibt und was sie mir raubt
+   Tabelle Energie:    id, art (gibt | raubt), titel, text, reihenfolge
+   Tabelle EnergieLog: id, datum, ids (Komma-Liste, aus dem Abend-Check-in)
+   ========================================================= */
+TABELLEN.push('Energie', 'EnergieLog');
+D.Energie = D.Energie || []; D.EnergieLog = D.EnergieLog || [];
+var EN_ART = {
+  gibt:  { t: 'Gibt mir Energie', kurz: 'Energiegeber', ein: 'Energiegeber', c: '#8FAE8A', ci: 'Gegeben', platzT: 'z. B. Spaziergang am Morgen', platzX: 'Wann und warum tut es dir gut? z. B. „Vor der Arbeit 20 Minuten raus. Danach ist mein Kopf klarer.“',
+    sym: '<rect x="2.5" y="7" width="16.5" height="10" rx="2.2"/><path d="M21.5 10.5v3"/><path d="M7.5 12h6M10.5 9v6"/>' },
+  raubt: { t: 'Raubt mir Energie', kurz: 'Energieräuber', ein: 'Energieräuber', c: '#C98F7A', ci: 'Geraubt', platzT: 'z. B. Abends am Handy hängen', platzX: 'Was passiert genau, und wie merkst du es? z. B. „Scrollen nach 22 Uhr. Ich schlafe schlechter.“',
+    sym: '<rect x="2.5" y="7" width="16.5" height="10" rx="2.2"/><path d="M21.5 10.5v3"/><path d="M7.5 12h6"/>' }
+};
+var EN_IDEEN = {
+  gibt: ['Zeit in der Natur', 'Bewegung', 'Ein gutes Gespräch', 'Etwas Kreatives', 'Ausschlafen', 'Zeit für mich allein', 'Etwas fertig machen'],
+  raubt: ['Zu viele Termine', 'Ständig erreichbar sein', 'Ungeklärter Streit', 'Ja sagen, obwohl ich Nein meine', 'Lärm und Hektik', 'Grübeln im Bett']
+};
+function enIk(art, gross) { return '<span class="en-sym' + (gross ? ' gross' : '') + '" style="--c:' + EN_ART[art].c + '"><svg viewBox="0 0 24 24">' + EN_ART[art].sym + '</svg></span>'; }
+function enListe(art) { return D.Energie.filter(function (e) { return e.art === art; }).sort(nachReihe); }
+function enE(id) { return D.Energie.find(function (e) { return e.id === id; }); }
+function enLog(tag) { var l = D.EnergieLog.find(function (x) { return x.datum === tag; }); return l ? ids(l.ids).filter(function (id) { return !!enE(id); }) : []; }
+function enHaeufig(id, n) { return letzteTage(n).filter(function (t) { return enLog(t).indexOf(id) > -1; }).length; }
+function enMalText(n, tage) { return n ? n + '× in ' + tage + ' Tagen notiert' : 'In den letzten ' + tage + ' Tagen nicht notiert'; }
+function enWoche() {
+  return letzteTage(7).map(function (t) {
+    var l = enLog(t);
+    return { tag: t, gibt: l.filter(function (id) { return enE(id).art === 'gibt'; }).length, raubt: l.filter(function (id) { return enE(id).art === 'raubt'; }).length };
+  });
+}
+/* Die Energiegeber, die zuletzt am häufigsten geholfen haben, zuerst */
+function enTopGeber(n) {
+  return enListe('gibt').map(function (e) { return { e: e, n: enHaeufig(e.id, 14) }; })
+    .sort(function (a, b) { return b.n - a.n; }).slice(0, n);
+}
+function enTopRaeuber() {
+  return enListe('raubt').map(function (e) { return { e: e, n: enHaeufig(e.id, 7) }; })
+    .filter(function (x) { return x.n >= 2; }).sort(function (a, b) { return b.n - a.n; })[0] || null;
+}
+/* „Heute einplanen“ ist nur eine Merkhilfe für den Tag */
+function enPlan() { var p = ls('lk_en_plan'); return p && p.tag === heute() ? p.ids : []; }
+function enPlanSetze(id) {
+  var l = enPlan().slice(), i = l.indexOf(id);
+  if (i > -1) l.splice(i, 1); else l.push(id);
+  ls('lk_en_plan', { tag: heute(), ids: l });
+  return i === -1;
+}
+
+/* Kleine Wochengrafik: oben aufgetankt, unten Energie verloren */
+function enWocheHtml() {
+  var w = enWoche(), g = 0, r = 0, max = 3;
+  w.forEach(function (x) { g += x.gibt; r += x.raubt; max = Math.max(max, x.gibt, x.raubt); });
+  var h = function (n) { return n ? Math.max(8, n / max * 100) : 0; };
+  return '<div class="block en-woche"><div class="en-balken" role="img" aria-label="Letzte 7 Tage: ' + g + ' mal Energie gegeben, ' + r + ' mal Energie geraubt">' + w.map(function (x) {
+    var d = new Date(x.tag + 'T12:00:00'), name = x.tag === heute() ? 'heute' : d.toLocaleDateString('de-DE', { weekday: 'short' });
+    return '<div class="en-sp"><div class="o"><b style="height:' + h(x.gibt) + '%"></b></div><div class="u"><b style="height:' + h(x.raubt) + '%"></b></div><small>' + esc(name) + '</small></div>';
+  }).join('') + '</div><div class="en-leg"><span><i style="--c:' + EN_ART.gibt.c + '"></i>' + g + '× aufgetankt</span><span><i style="--c:' + EN_ART.raubt.c + '"></i>' + r + '× Energie verloren</span></div></div>';
+}
+
+HAUPT.push('energie');
+function koTabs(an) {
+  return '<div class="segment ko-tabs" role="tablist" aria-label="Mein Kompass">' + [['energie', 'Werte & Energie'], ['regeln', 'Regeln']].map(function (t) {
+    return '<button role="tab" data-act="nav" data-id="' + t[0] + '"' + (t[0] === an ? ' class="an" aria-selected="true"' : '') + '>' + t[1] + '</button>';
+  }).join('') + '</div>';
+}
+function enZuWert(wid, art) { return enListe(art).filter(function (e) { return e.wertId === wid; }); }
+function enWertTag(e) { var w = e.wertId && wert(e.wertId); return w ? '<span class="en-wtag"' + actWf(w) + '>' + esc(w.name) + '</span>' : ''; }
+function enWertChips(w, art) {
+  var A = EN_ART[art], l = enZuWert(w.id, art);
+  return '<div class="en-wert-e" style="--c:' + A.c + '"><small>' + enIk(art) + (art === 'gibt' ? 'Gibt dir Energie' : 'Steht im Weg') + '</small><div class="chips">' +
+    l.map(function (e) { return '<button class="chip klein en-' + art + ' an" data-act="enEdit" data-id="' + esc(e.id) + '">' + esc(e.titel) + '</button>'; }).join('') +
+    '<button class="chip klein en-plus" data-act="enNeuWert" data-art="' + art + '" data-w="' + esc(w.id) + '">' + svg('plus').replace('<svg', '<svg class="ic"') + (l.length ? '' : 'Hinzufügen') + '</button></div></div>';
+}
+VIEWS.energie = function () {
+  ls('lk_kompass_tab', 'energie');
+  var b = D.Fruehwarnzeichen.length ? fwBewertung() : { s: 'stabil' };
+  var html = koTabs('energie') + '<h2>Werte &amp; Energie</h2><p class="leise">Deine Werte geben die Richtung, deine Energie bestimmt, wie weit du heute kommst. Was zu einem Wert passt, gibt dir oft Kraft. Was ihm im Weg steht, raubt sie.</p>';
+  if (b.s !== 'stabil' && enListe('gibt').length) html += '<button class="fw-hinweis en-hinweis" data-act="fwOeffne" data-id="stand" data-s="' + b.s + '">' + fwSym(b.s) + '<span>Deine Frühwarnzeichen stehen auf <b>' + FW_STUFE[b.s].t + '</b>. Wähl heute als Schritt etwas, das dir Energie gibt.</span></button>';
+  var ws = actWerte();
+  html += '<h3>Deine Werte · ' + ws.length + '</h3>';
+  if (!ws.length) html += leer('Noch keine Werte.', 'Wähle zuerst aus, was dir wichtig ist. Danach ordnest du deine Energiegeber und -räuber den Werten zu.', '<button class="btn primaer" data-act="nav" data-id="werte">Werte wählen</button>');
+  ws.forEach(function (w) {
+    var s = actSchritt(w.id), fertig = s && s.status === 'ja';
+    html += '<div class="block en-wert"' + actWf(w) + '><div class="en-wert-k"><span class="act-p' + (fertig ? ' fertig' : '') + '">' + (fertig ? svg('haken') : esc(w.name.charAt(0))) + '</span><span class="txt"><b>' + esc(w.name) + '</b>' + (w.beschreibung ? '<small>' + esc(w.beschreibung) + '</small>' : '') + '</span></div>' +
+      '<button class="en-wert-s" data-act="actWaehle" data-id="' + esc(w.id) + '"><small>Schritt heute</small><span class="' + (s ? '' : 'offen') + '">' + (s ? esc(s.text) : 'Noch keiner gewählt') + '</span>' + actPfeil() + '</button>' +
+      enWertChips(w, 'gibt') + enWertChips(w, 'raubt') + '</div>';
+  });
+  if (ws.length) html += '<div class="en-wert-fuss"><button data-act="nav" data-id="werte">Werte bearbeiten</button><button data-act="nav" data-id="wertCheck">Wochen-Check</button></div>';
+  html += '<h3>Energie, letzte 7 Tage</h3>' + enWocheHtml();
+  ['gibt', 'raubt'].forEach(function (art) {
+    var A = EN_ART[art], l = enListe(art);
+    html += '<h3>Alle ' + (art === 'gibt' ? 'Energiegeber' : 'Energieräuber') + ' · ' + l.length + '</h3>';
+    if (!l.length) html += '<p class="leise" style="margin-top:0">' + (art === 'gibt' ? 'Was lädt deinen Akku auf? Menschen, Orte, Tätigkeiten, Gewohnheiten.' : 'Was zieht dir Kraft ab? Situationen, Menschen, Gewohnheiten.') + '</p>';
+    html += '<div class="en-liste">' + l.map(function (e) {
+      return '<button class="block en-item" data-act="enEdit" data-id="' + esc(e.id) + '">' + enIk(art) + '<span class="txt"><b>' + esc(e.titel) + '</b>' + (e.text ? '<small>' + esc(e.text) + '</small>' : '') +
+        '<em>' + enWertTag(e) + enMalText(enHaeufig(e.id, 14), 14) + (enPlan().indexOf(e.id) > -1 ? ' · <span class="en-geplant">heute eingeplant</span>' : '') + '</em></span></button>';
+    }).join('') + '</div>';
+    html += '<button class="en-neu" data-act="enNeu" data-id="' + art + '" style="--c:' + A.c + '">' + svg('plus') + A.ein + ' hinzufügen</button>';
+    var schon = l.map(function (e) { return e.titel.toLowerCase(); });
+    var ideen = EN_IDEEN[art].filter(function (x) { return schon.indexOf(x.toLowerCase()) === -1; }).slice(0, 5);
+    if (ideen.length) html += '<div class="en-ideen"><small>Ideen zum Antippen</small><div class="chips">' + ideen.map(function (x) {
+      return '<button class="chip klein" data-act="enIdee" data-art="' + art + '" data-t="' + esc(x) + '">' + esc(x) + '</button>';
+    }).join('') + '</div></div>';
+  });
+  html += '<p class="leise en-fuss">' + ikon('mond') + '<span>Im Abend-Check-in tippst du an, was dir heute Energie gegeben oder geraubt hat. Daraus entstehen die Zahlen und die Wochengrafik.</span></p>';
+  return html;
+};
+AKT.enNeuWert = function (d) { enModal(null, d.art, '', null, d.w); };
+
+function enModal(id, art, titelVor, beiNeu, wertVor) {
+  var e = id ? enE(id) : null, wid = e ? (e.wertId || '') : (wertVor || '');
+  art = e ? e.art : (art || 'gibt');
+  var kopf = function (a) { return e ? EN_ART[a].kurz + ' bearbeiten' : 'Neuer ' + EN_ART[a].ein; };
+  oeffneModal('<h2>' + kopf(art) + '</h2>' +
+    '<div class="segment en-art" role="radiogroup" aria-label="Art"><button type="button" data-art="gibt"' + (art === 'gibt' ? ' class="an"' : '') + '>Gibt Energie</button><button type="button" data-art="raubt"' + (art === 'raubt' ? ' class="an"' : '') + '>Raubt Energie</button></div>' +
+    '<div class="feld" style="margin-top:16px"><label for="mEnT">Situation oder Verhalten</label><input type="text" id="mEnT" maxlength="60" value="' + esc(e ? e.titel : titelVor || '') + '" placeholder="' + esc(EN_ART[art].platzT) + '"></div>' +
+    '<div class="feld"><label for="mEnX">Kurz erklärt</label><textarea id="mEnX" rows="3" maxlength="300" placeholder="' + esc(EN_ART[art].platzX) + '">' + esc(e ? e.text : '') + '</textarea></div>' +
+    (actWerte().length ? '<div class="feld"><span class="label">Hängt mit welchem Wert zusammen?</span><div class="chips en-wwahl">' + [{ id: '', name: 'Keinem' }].concat(actWerte()).map(function (w) { return '<button type="button" class="chip klein' + (w.id === wid ? ' an' : '') + '" data-w="' + esc(w.id) + '">' + esc(w.name) + '</button>'; }).join('') + '</div><p class="leise" id="mEnWHint" style="font-size:13px;margin:6px 0 0"></p></div>' : '') +
+    (e ? '<p class="leise" style="font-size:13.5px;margin:-4px 0 14px">' + enMalText(enHaeufig(e.id, 14), 14) + '.</p>' : '') +
+    '<div class="aktionen"><button class="btn primaer" id="mEnOk">' + svg('haken') + 'Speichern</button>' +
+    (e ? '<button class="btn gefahr" id="mEnWeg">' + svg('muell') + 'Löschen</button>' : '') +
+    '<button class="btn ghost" data-schliessen>Abbrechen</button></div>', function (box) {
+      var hint = function () { var h = $('#mEnWHint', box); if (h) h.textContent = art === 'gibt' ? 'Beim Wert wird es dir dann als Schritt vorgeschlagen.' : 'Beim Wert steht es dann unter „Steht im Weg“.'; };
+      hint();
+      $$('.en-wwahl .chip', box).forEach(function (c) { c.onclick = function () { wid = c.dataset.w; $$('.en-wwahl .chip', box).forEach(function (x) { x.classList.toggle('an', x === c); }); }; });
+      $$('.en-art button', box).forEach(function (bt) {
+        bt.onclick = function () {
+          art = bt.dataset.art;
+          $$('.en-art button', box).forEach(function (x) { x.classList.toggle('an', x === bt); });
+          $('h2', box).textContent = kopf(art);
+          $('#mEnT', box).placeholder = EN_ART[art].platzT; $('#mEnX', box).placeholder = EN_ART[art].platzX; hint();
+        };
+      });
+      if (!e && !titelVor) setTimeout(function () { $('#mEnT', box).focus(); }, 50);
+      else if (!e) setTimeout(function () { $('#mEnX', box).focus(); }, 50);
+      $('#mEnOk', box).onclick = function () {
+        var t = $('#mEnT', box).value.trim();
+        if (!t) { $('#mEnT', box).focus(); return; }
+        var neu = sichere('Energie', { id: e ? e.id : 'en-' + uuid().slice(0, 8), art: art, titel: t, text: $('#mEnX', box).value.trim(), wertId: wid, reihenfolge: e && e.art === art ? e.reihenfolge : String(enListe(art).length) });
+        schliesseModal();
+        toast(e ? 'Gespeichert.' : EN_ART[art].ein + ' notiert.');
+        if (beiNeu && !e) beiNeu(neu); else render(true);
+      };
+      if (e) $('#mEnWeg', box).onclick = function () {
+        bestaetige('„' + e.titel + '“ löschen?', 'Ja, löschen').then(function (ja) { if (ja) { entferne('Energie', e.id); render(true); } });
+      };
+    });
+}
+AKT.enEdit = function (d) { enModal(d.id); };
+AKT.enNeu = function (d) { enModal(null, d.id); };
+AKT.enIdee = function (d) { enModal(null, d.art, d.t); };
+AKT.enPlanen = function (d, el) {
+  var an = enPlanSetze(d.id);
+  el.classList.toggle('an', an);
+  el.innerHTML = an ? svg('haken') + 'Eingeplant' : 'Heute einplanen';
+  if (an) toast('Für heute eingeplant. Gut für dich gesorgt.');
+};
+
+/* ---------- Abend-Check-in: optionale Frage ---------- */
+var EN_CI = null;
+function enCheckinTeil() {
+  if (!EN_CI || EN_CI.tag !== heute()) EN_CI = { tag: heute(), l: enLog(heute()).slice() };
+  var gr = function (art) {
+    var A = EN_ART[art];
+    return '<div class="en-ci-gr" style="--c:' + A.c + '"><small>' + enIk(art) + A.ci + '</small><div class="chips">' +
+      enListe(art).map(function (e) { return '<button type="button" class="chip klein en-' + art + (EN_CI.l.indexOf(e.id) > -1 ? ' an' : '') + '" data-act="enCi" data-id="' + esc(e.id) + '" aria-pressed="' + (EN_CI.l.indexOf(e.id) > -1) + '">' + esc(e.titel) + '</button>'; }).join('') +
+      '<button type="button" class="chip klein en-plus" data-act="enCiNeu" data-id="' + art + '">' + svg('plus').replace('<svg', '<svg class="ic"') + 'Neu</button></div></div>';
+  };
+  var g = EN_CI.l.filter(function (id) { return enE(id) && enE(id).art === 'gibt'; }).length, r = EN_CI.l.length - g;
+  return '<div class="feld en-ci" id="enCi"><span class="label">Was hat dir heute Energie gegeben oder geraubt? <i class="en-opt">optional</i></span>' + gr('gibt') + gr('raubt') +
+    '<p class="en-ci-sum" aria-live="polite">' + (g || r ? 'Heute: ' + g + '× aufgetankt, ' + r + '× Energie verloren' : 'Tipp an, was heute dabei war. Mit „Neu“ legst du direkt etwas an.') + '</p></div>';
+}
+function enCiNeu() { var el = $('#enCi'); if (el) el.outerHTML = enCheckinTeil(); }
+AKT.enCi = function (d) {
+  if (!EN_CI) return;
+  var i = EN_CI.l.indexOf(d.id);
+  if (i > -1) EN_CI.l.splice(i, 1); else EN_CI.l.push(d.id);
+  enCiNeu();
+};
+AKT.enCiNeu = function (d) {
+  enModal(null, d.id, '', function (neu) { if (EN_CI) EN_CI.l.push(neu.id); enCiNeu(); });
+};
+function enCiSpeichern() {
+  if (!EN_CI || EN_CI.tag !== heute()) { EN_CI = null; return; }
+  var neu = EN_CI.l.slice().sort().join(','), alt = enLog(heute()).slice().sort().join(',');
+  if (neu !== alt) sichere('EnergieLog', { id: 'en-' + heute(), datum: heute(), ids: EN_CI.l.join(',') });
+  EN_CI = null;
+}
+
+/* ---------- Frühwarnzeichen: Energiegeber vorschlagen ---------- */
+function enFwTeil(s) {
+  var top = enTopGeber(3);
+  if (!top.length) return '';
+  var plan = enPlan(), rb = enTopRaeuber();
+  var html = '<div class="en-fw" data-s="' + s + '"><p class="en-fw-k">' + enIk('gibt', true) + '<span><b>Tank auf</b><small>Aus deiner Energiebilanz</small></span></p>' +
+    '<p class="en-fw-x">' + (s === 'handeln'
+      ? 'Zuerst zählt dein Notfallplan. Wenn danach Luft ist, gibt dir eines davon erfahrungsgemäß Kraft:'
+      : 'Es häufen sich Zeichen. Diese Dinge geben dir erfahrungsgemäß Energie. Plan heute mindestens eines bewusst ein.') + '</p>';
+  top.forEach(function (x) {
+    var an = plan.indexOf(x.e.id) > -1;
+    html += '<div class="en-fw-z"><span class="txt"><b>' + esc(x.e.titel) + '</b>' + (x.e.text ? '<small>' + esc(x.e.text) + '</small>' : '') + '</span>' +
+      '<button class="en-plan' + (an ? ' an' : '') + '" data-act="enPlanen" data-id="' + esc(x.e.id) + '">' + (an ? svg('haken') + 'Eingeplant' : 'Heute einplanen') + '</button></div>';
+  });
+  if (rb) html += '<div class="en-fw-r">' + enIk('raubt') + '<span>Achte heute auf <b>' + esc(rb.e.titel) + '</b>. Das hat dir diese Woche schon ' + rb.n + '× Energie geraubt.</span></div>';
+  return html + '<button class="en-fw-link" data-act="nav" data-id="energie">Zu Werte &amp; Energie' + svg('pfeil') + '</button></div>';
+}
+
+/* ---------- Einhängen ---------- */
+(function () {
+  var regeln = VIEWS.regeln;
+  VIEWS.regeln = function () { ls('lk_kompass_tab', 'regeln'); return regeln.apply(this, arguments).replace('<h2>Meine Regeln</h2>', koTabs('regeln') + '<h2>Meine Regeln</h2>'); };
+  /* Startseite: offene Werte-Zeilen schlagen einen passenden Energiegeber vor */
+  actStartKarte = (function (alt) {
+    return function () {
+      var h = alt.apply(this, arguments), b = D.Fruehwarnzeichen.length ? fwBewertung() : { s: 'stabil' };
+      actWerte().forEach(function (w) {
+        if (actSchritt(w.id)) return;
+        var g = enZuWert(w.id, 'gibt').sort(function (x, y) { return enHaeufig(y.id, 14) - enHaeufig(x.id, 14); })[0];
+        if (!g) return;
+        var m = 'data-act="actWaehle" data-id="' + esc(w.id) + '"', i = h.indexOf(m); if (i < 0) return;
+        var k = '<span class="act-t offen">Schritt wählen</span>', j = h.indexOf(k, i); if (j < 0) return;
+        h = h.slice(0, j) + '<span class="act-t en-tipp' + (b.s !== 'stabil' ? ' warn" data-s="' + b.s : '') + '">' + enIk('gibt') + (b.s !== 'stabil' ? 'Tank auf: ' : 'Tipp: ') + esc(g.titel) + '</span>' + h.slice(j + k.length);
+      });
+      return h;
+    };
+  })(actStartKarte);
+  /* Schritt wählen: Energiegeber des Werts stehen als erste Vorschläge da */
+  actModalSchritt = (function (alt) {
+    return function (id) {
+      alt.apply(this, arguments);
+      var w = wert(id), box = $('#modalBox'), l = w ? enZuWert(w.id, 'gibt') : [], wahl = $('.act-wahl', box);
+      if (!l.length || !wahl) return;
+      var s = actSchritt(id);
+      wahl.insertAdjacentHTML('beforebegin', '<p class="en-ms-k">' + enIk('gibt') + 'Gibt dir Energie</p><div class="act-wahl en-ms">' + l.map(function (e) {
+        return '<button type="button" class="chip en-gibt' + (s && s.text === e.titel ? ' an' : '') + '" data-v="' + esc(e.titel) + '">' + esc(e.titel) + '</button>';
+      }).join('') + '</div><p class="en-ms-k">Weitere Ideen</p>');
+      $$('.en-ms .chip', box).forEach(function (c) {
+        c.onclick = function () { $('#actEigen', box).value = c.dataset.v; $$('.act-wahl .chip', box).forEach(function (x) { x.classList.toggle('an', x === c); }); };
+      });
+      if (s && l.some(function (e) { return e.titel === s.text; })) $('#actEigen', box).value = '';
+    };
+  })(actModalSchritt);
+  var checkin = VIEWS.checkin;
+  VIEWS.checkin = function (art) {
+    var h = checkin.apply(this, arguments);
+    if (art !== 'abend') return h;
+    var m = '<button class="block dankkarte" data-act="nav" data-id="dank"', i = h.indexOf(m);
+    return i > -1 ? h.slice(0, i) + enCheckinTeil() + h.slice(i) : h + enCheckinTeil();
+  };
+  var stand = FW_TAB.stand;
+  FW_TAB.stand = function () {
+    var h = stand.apply(this, arguments);
+    if (!D.Fruehwarnzeichen.length) return h;
+    var b = fwBewertung();
+    if (b.s === 'stabil') return h;
+    var m = '<h3>Heute erkannt</h3>', i = h.indexOf(m), t = enFwTeil(b.s);
+    return i > -1 ? h.slice(0, i) + t + h.slice(i) : h + t;
+  };
+  var woche = VIEWS.woche;
+  VIEWS.woche = function () {
+    var h = woche.apply(this, arguments), m = '<h3>Anspannung pro Tag</h3>', i = h.indexOf(m);
+    var k = '<h3>Energiebilanz</h3>' + enWocheHtml().replace('<div class="block en-woche">', '<div class="block en-woche" data-act="nav" data-id="energie" role="button">');
+    return i > -1 ? h.slice(0, i) + k + h.slice(i) : h + k;
+  };
+  var ciSp = AKT.ciSpeichern;
+  AKT.ciSpeichern = function () { if (CI_WAHL.art === 'abend') enCiSpeichern(); return ciSp.apply(this, arguments); };
+  var ci = AKT.checkin;
+  AKT.checkin = function () { EN_CI = null; return ci.apply(this, arguments); };
+})();
+

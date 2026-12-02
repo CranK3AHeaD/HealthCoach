@@ -9,13 +9,13 @@ Die App läuft als Google-Apps-Script-Web-App mit einem Google Sheet als Datenba
 4. **Projekteinstellungen → Skript-Eigenschaften**: `GEMINI_API_KEY` mit deinem Gemini-Schlüssel anlegen (optional `GEMINI_MODEL`, Standard `gemini-2.5-flash`).
 5. **Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue Version → Bereitstellen**.
 
-Das vorhandene Daten-Sheet wird weiter genutzt. Neue Tabellenblätter (Skills, SkillLog, Dankbarkeit, GutGemacht, CheckIns, Fruehwarnzeichen, FwEintraege, FwEinstellungen, WerteSchritte, WerteCheck, Entschaerft) und neue Spalten legt die App selbst an.
+Das vorhandene Daten-Sheet wird weiter genutzt. Neue Tabellenblätter (Skills, SkillLog, Dankbarkeit, GutGemacht, CheckIns, Fruehwarnzeichen, FwEintraege, FwEinstellungen, WerteSchritte, WerteCheck, Entschaerft, Energie, EnergieLog) und neue Spalten legt die App selbst an.
 
 ## Erinnerungen
 In der App unter Einstellungen → Erinnerungen einschalten. Das legt einen stündlichen Zeit-Trigger an, der die Mails zu den gewählten Zeiten schickt. Links in der Mail führen direkt zum Check-in, zur Dankbarkeit oder zum Wochenrückblick.
 
 ## Menü
-Unten: Heute, Kompass, SOS, Frühwarnzeichen, Rückblick. Die Einstellungen liegen als Zahnrad oben rechts.
+Unten: Heute, Kompass, SOS, Frühwarnzeichen, Rückblick. Der Kompass hat oben zwei Reiter, „Werte & Energie“ und „Regeln“, und öffnet den zuletzt benutzten. Die Einstellungen liegen als Zahnrad oben rechts.
 
 ## Gut gemacht
 Wie die Dankbarkeit, nur für das, was du an dem Tag gut gemacht hast. Zweiter Ring neben der Dankbarkeit auf „Heute“, eigene Seite mit einstellbarer Anzahl (Seite selbst oder Zahnrad → Gut gemacht), Hinweis im Abend-Check-in und in der Abend-Mail, eigener Filter im Zeitstrahl und Abschnitt „Das hast du gut gemacht“ im Wochenrückblick (geht auch an die Gemini-Auswertung).
@@ -41,6 +41,23 @@ Elemente aus der Akzeptanz- und Commitment-Therapie (ACT).
 | `WerteSchritte` | id (ws-Datum-Wert), datum, wertId, text, status (ja, teils, nein oder leer) |
 | `WerteCheck` | id (wc-Woche-Wert), woche (Montag als Datum), wertId, wert (0 bis 10) |
 | `Entschaerft` | id, datum, gedanke, geschichte, vorher, nachher, wertId |
+
+## Werte & Energie
+Was Energie gibt und was sie raubt, jeweils mit kurzer Erläuterung, und wie das mit den Werten zusammenhängt.
+
+- **Kompass → Werte & Energie**: eine Karte pro Wert mit dem Schritt für heute, „Gibt dir Energie“ und „Steht im Weg“. Darunter die Energie der letzten 7 Tage (oben aufgetankt, unten Energie verloren) und alle Energiegeber und -räuber mit Häufigkeit der letzten 14 Tage.
+- **Zuordnung zum Wert**: Jeder Eintrag kann einem Wert zugeordnet werden. Energiegeber eines Werts stehen beim Schritt-Wählen als erste Vorschläge da.
+- **Startseite**: In „Ein kleiner Schritt pro Wert“ zeigen offene Werte einen passenden Energiegeber als Tipp. Stehen die Frühwarnzeichen auf Achtsam oder Handeln, heißt er „Tank auf: …“.
+- **Abend-Check-in**: optionale Frage „Was hat dir heute Energie gegeben oder geraubt?“ mit Chips aus der Liste und „Neu“.
+- **Frühwarnzeichen → Stand**: Bei Achtsam oder Handeln der Block „Tank auf“ mit den 3 häufigsten Energiegebern („Heute einplanen“) und dem Energieräuber der Woche.
+- **Wochenrückblick**: Energie-Grafik der Woche.
+
+| Tabellenblatt | Inhalt |
+|---|---|
+| `Energie` | id, art (`gibt` oder `raubt`), titel, text, wertId, reihenfolge |
+| `EnergieLog` | id, datum, ids (Komma-Liste der Einträge aus dem Abend-Check-in) |
+
+Direktlink: `?v=energie`.
 
 ## Frühwarnzeichen
 Eigene Zeichen mit Bereich, „Woran ich es merke“, Gewicht (1 bis 3), Alarm, Hilfe-Schritten und Skill, auf Wunsch mit KI formuliert. Die App zählt die Punkte der letzten Tage und zeigt eine von drei Stufen: Stabil (Welle), Achtsam (Dreieck) und Handeln (Raute), immer mit Symbol und Wort statt nur Farbe.

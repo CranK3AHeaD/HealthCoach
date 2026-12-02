@@ -1,0 +1,85 @@
+<style>
+/* ---------- Energiebilanz ---------- */
+.en-sym { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 11px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.en-sym svg { width: 21px; height: 21px; }
+.en-sym.gross { width: 42px; height: 42px; border-radius: 13px; }
+.en-sym.gross svg { width: 24px; height: 24px; }
+.en-liste { display: grid; gap: 8px; }
+.en-item { display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; padding: 14px 16px; }
+.en-item .txt { flex: 1; min-width: 0; }
+.en-item b { display: block; font-weight: 600; font-size: 16px; }
+.en-item small { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.45; margin-top: 3px; }
+.en-item em { display: block; margin-top: 7px; font-style: normal; font-size: 12.5px; color: var(--muted); }
+.en-geplant { color: #8FAE8A; font-weight: 700; }
+.en-neu { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; min-height: 48px; border: 1px dashed color-mix(in srgb, var(--c) 55%, var(--line-2)); border-radius: var(--r-s); color: var(--ink-2); font-size: 14.5px; font-weight: 600; }
+.en-neu svg { width: 16px; height: 16px; color: var(--c); }
+.en-ideen { margin-top: 10px; }
+.en-ideen small { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.en-fuss { display: flex; gap: 10px; align-items: flex-start; margin-top: 26px; font-size: 13.5px; }
+.en-fuss .ic { margin-top: 2px; }
+.en-hinweis { width: 100%; text-align: left; color: var(--ink); }
+.en-hinweis .fw-sym { flex: none; }
+.en-woche { padding: 16px 14px 12px; }
+.en-balken { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.en-sp { display: grid; grid-template-rows: 46px 46px auto; justify-items: center; }
+.en-sp .o, .en-sp .u { width: 100%; display: flex; justify-content: center; }
+.en-sp .o { align-items: flex-end; border-bottom: 1px solid var(--line-2); }
+.en-sp .u { align-items: flex-start; }
+.en-sp .o b, .en-sp .u b { display: block; width: 14px; }
+.en-sp .o b { background: #8FAE8A; border-radius: 5px 5px 0 0; }
+.en-sp .u b { background: #C98F7A; border-radius: 0 0 5px 5px; }
+.en-sp small { margin-top: 5px; font-size: 11.5px; color: var(--muted); }
+.en-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.en-leg span { display: flex; align-items: center; gap: 6px; }
+.en-leg i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.en-opt { font-style: normal; font-weight: 500; color: var(--muted); font-size: 12.5px; margin-left: 4px; }
+.en-ci-gr { margin-top: 10px; }
+.en-ci-gr > small { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--c); margin-bottom: 6px; }
+.en-ci-gr .en-sym { width: 26px; height: 26px; border-radius: 8px; }
+.en-ci-gr .en-sym svg { width: 17px; height: 17px; }
+.chip.en-gibt.an { background: color-mix(in srgb, #8FAE8A 18%, transparent); border-color: #8FAE8A; box-shadow: 0 0 0 3px color-mix(in srgb, #8FAE8A 14%, transparent); }
+.chip.en-raubt.an { background: color-mix(in srgb, #C98F7A 18%, transparent); border-color: #C98F7A; box-shadow: 0 0 0 3px color-mix(in srgb, #C98F7A 14%, transparent); }
+.chip.en-plus { border-style: dashed; color: var(--ink-2); }
+.chip.en-plus .ic { color: var(--c); }
+.en-ci-sum { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.en-fw { margin: 18px 0 4px; padding: 16px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--fw-s) 45%, var(--line-2)); background: color-mix(in srgb, var(--fw-s) 6%, var(--card)); }
+.en-fw-k { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.en-fw-k b { display: block; font: 400 21px var(--font-h); }
+.en-fw-k small { display: block; font-size: 12.5px; color: var(--muted); }
+.en-fw-x { margin: 0 0 6px; font-size: 14.5px; color: var(--ink-2); line-height: 1.5; }
+.en-fw-z { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.en-fw-z .txt { flex: 1; min-width: 0; }
+.en-fw-z b { display: block; font-weight: 600; }
+.en-fw-z small { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.en-plan { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.en-plan svg { width: 15px; height: 15px; }
+.en-plan.an { background: color-mix(in srgb, #8FAE8A 20%, transparent); border-color: #8FAE8A; }
+.en-fw-r { display: flex; gap: 10px; align-items: center; margin-top: 4px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, #C98F7A 10%, transparent); font-size: 14px; line-height: 1.45; }
+.en-fw-r .en-sym { width: 30px; height: 30px; border-radius: 9px; }
+.en-fw-link { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--accent); min-height: 44px; }
+.en-fw-link svg { width: 14px; height: 14px; }
+.en-woche[role="button"] { cursor: pointer; }
+.ko-tabs { margin: 2px 0 18px; }
+.en-wert { padding: 16px 16px 14px; border-left: 3px solid var(--wf); }
+.en-wert + .en-wert { margin-top: 10px; }
+.en-wert-k { display: flex; gap: 12px; align-items: center; }
+.en-wert-k .act-p { flex: none; }
+.en-wert-k .txt { flex: 1; min-width: 0; }
+.en-wert-k b { display: block; font: 400 20px var(--font-h); color: var(--wf); }
+.en-wert-k small { display: block; font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
+.en-wert-s { display: flex; align-items: center; gap: 10px; width: 100%; margin: 12px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); text-align: left; min-height: 48px; }
+.en-wert-s small { flex: none; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.en-wert-s span { flex: 1; font-weight: 600; font-size: 14.5px; }
+.en-wert-s span.offen { color: var(--muted); font-style: italic; font-weight: 500; }
+.en-wert-s .pfeil { width: 16px; height: 16px; color: var(--muted); }
+.en-wert-e { margin-top: 10px; }
+.en-wert-e > small { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--c); margin-bottom: 6px; }
+.en-wert-e .en-sym, .en-ms-k .en-sym, .en-tipp .en-sym { width: 22px; height: 22px; border-radius: 7px; }
+.en-wert-e .en-sym svg, .en-ms-k .en-sym svg, .en-tipp .en-sym svg { width: 15px; height: 15px; }
+.en-wert-fuss { display: flex; gap: 18px; margin-top: 10px; }
+.en-wert-fuss button { font-size: 14px; font-weight: 600; color: var(--accent); min-height: 44px; }
+.en-wtag { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--wf); border: 1px solid color-mix(in srgb, var(--wf) 50%, transparent); }
+.en-tipp { display: flex !important; align-items: center; gap: 6px; color: #8FAE8A; font-style: normal; }
+.en-tipp.warn { color: var(--fw-s); font-weight: 600; }
+.en-ms-k { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+</style>

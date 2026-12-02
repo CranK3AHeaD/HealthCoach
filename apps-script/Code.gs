@@ -31,12 +31,14 @@ const SCHEMA = {
   FwEinstellungen: ['id', 'achtsam', 'handeln', 'tage', 'person', 'personNr', 'praxis', 'praxisNr', 'achtsamTag', 'handelnTag'],
   WerteSchritte: ['id', 'datum', 'wertId', 'text', 'status'],
   WerteCheck:  ['id', 'woche', 'wertId', 'wert'],
-  Entschaerft: ['id', 'datum', 'gedanke', 'geschichte', 'vorher', 'nachher', 'wertId']
+  Entschaerft: ['id', 'datum', 'gedanke', 'geschichte', 'vorher', 'nachher', 'wertId'],
+  Energie:     ['id', 'art', 'titel', 'text', 'wertId', 'reihenfolge'],
+  EnergieLog:  ['id', 'datum', 'ids']
 };
 
-const SCHEMA_VERSION = '7';
+const SCHEMA_VERSION = '8';
 
-const ZIELE = ['kompass', 'sos', 'dank', 'woche', 'rueckblick', 'checkin', 'fwz', 'gut'];
+const ZIELE = ['kompass', 'sos', 'dank', 'woche', 'rueckblick', 'checkin', 'fwz', 'gut', 'energie'];
 
 /* ---------- Web-App ---------- */
 

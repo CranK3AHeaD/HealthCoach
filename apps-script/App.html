@@ -305,7 +305,7 @@ function render(still) {
   $('#brand').hidden = unter;
   $('#topTitel').hidden = !unter;
   $('#topTitel').textContent = titel;
-  var navZiel = { regel: 'regeln', bereich: 'regeln', jetzt: 'sos', edit: 'regeln', werte: 'regeln', skill: 'sos', skills: 'sos', skillFertig: 'sos', verlauf: 'rueckblick', woche: 'rueckblick', erfahrungen: 'rueckblick', dank: 'kompass', entschaerfen: 'sos', wertCheck: 'regeln', gut: 'kompass', checkin: 'kompass', bereiche: 'mehr', situationen: 'mehr', erinnerung: 'mehr' }[v] || v;
+  var navZiel = { energie: 'regeln', regel: 'regeln', bereich: 'regeln', jetzt: 'sos', edit: 'regeln', werte: 'regeln', skill: 'sos', skills: 'sos', skillFertig: 'sos', verlauf: 'rueckblick', woche: 'rueckblick', erfahrungen: 'rueckblick', dank: 'kompass', entschaerfen: 'sos', wertCheck: 'regeln', gut: 'kompass', checkin: 'kompass', bereiche: 'mehr', situationen: 'mehr', erinnerung: 'mehr' }[v] || v;
   document.body.classList.toggle('krise', v === 'sos' || v === 'skill');
   $$('#nav button').forEach(function (b) {
     var an = b.dataset.nav === navZiel;
@@ -1815,7 +1815,7 @@ document.addEventListener('keydown', function (e) {
 $('#btnZurueck').addEventListener('click', zurueck);
 $$('#nav button').forEach(function (b) {
   b.addEventListener('click', function () {
-    if (b.dataset.nav === 'neu') geh('edit', null); else geh(b.dataset.nav);
+    if (b.dataset.nav === 'neu') geh('edit', null); else geh(b.dataset.nav === 'regeln' ? (ls('lk_kompass_tab') || 'energie') : b.dataset.nav);
   });
 });
 window.addEventListener('online', abarbeiten);
