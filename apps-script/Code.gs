@@ -10,7 +10,7 @@ const APP = {
   icon: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f9ed/512.png',
   sheetName: 'Lebenskompass – Daten',
   // Hülle ohne Google-Banner (GitHub Pages, Ordner kompass/ im Repository)
-  huelle: 'https://crank3ahead.github.io/HealthCoach/kompass/'
+  huelle: 'https://crank3ahead.github.io/MentalHealthCoach/kompass/'
 };
 
 const SCHEMA = {
