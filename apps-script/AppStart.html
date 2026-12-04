@@ -3,6 +3,7 @@
    Funktionsbereich eingebunden; alle Teile sehen dieselben Variablen. Kein <script> hier. */
 
 setzeTheme(ls('lk_theme') || 'nacht');
+setzeGroesse(ls('lk_groesse') || 'mittel');
 var c = ls('lk_daten');
 if (c) TABELLEN.concat(['sheetUrl']).forEach(function (t) { if (c[t] != null) D[t] = c[t]; });
 outbox = ls('lk_outbox') || [];

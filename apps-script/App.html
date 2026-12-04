@@ -678,6 +678,13 @@ VIEWS.mehr = function () {
   html += '<h3>Darstellung</h3><div class="segment" id="themeWahl">' +
     '<button data-act="theme" data-id="nacht"' + (theme === 'nacht' ? ' class="an"' : '') + '>Nacht</button>' +
     '<button data-act="theme" data-id="morgen"' + (theme === 'morgen' ? ' class="an"' : '') + '>Morgen</button></div>';
+  if (window.matchMedia && window.matchMedia('(min-width: 1024px)').matches) {
+    var gr = ls('lk_groesse') || 'mittel';
+    html += '<p class="leise klein" style="margin:14px 0 6px">Größe am Rechner</p><div class="segment" id="groesseWahl">' +
+      [['klein', 'Klein'], ['mittel', 'Mittel'], ['gross', 'Groß']].map(function (o) {
+        return '<button data-act="groesse" data-id="' + o[0] + '"' + (gr === o[0] ? ' class="an"' : '') + '>' + o[1] + '</button>';
+      }).join('') + '</div>';
+  }
   html += '<div class="feld" style="margin-top:18px"><label for="fName">Wie darf ich dich begrüßen?</label><input type="text" id="fName" maxlength="40" placeholder="Dein Name" value="' + esc(ls('lk_name') || '') + '"></div>';
   html += '<h3>App</h3>';
   html += z('startbildschirm', '⌂', 'Auf den Startbildschirm legen', 'So hast du den Kompass immer griffbereit');
@@ -1486,6 +1493,13 @@ VIEWS.mehr = function () {
   html += '<h3>Darstellung</h3><div class="segment" id="themeWahl">' +
     '<button data-act="theme" data-id="nacht"' + (theme === 'nacht' ? ' class="an"' : '') + '>Nacht</button>' +
     '<button data-act="theme" data-id="morgen"' + (theme === 'morgen' ? ' class="an"' : '') + '>Morgen</button></div>';
+  if (window.matchMedia && window.matchMedia('(min-width: 1024px)').matches) {
+    var gr = ls('lk_groesse') || 'mittel';
+    html += '<p class="leise klein" style="margin:14px 0 6px">Größe am Rechner</p><div class="segment" id="groesseWahl">' +
+      [['klein', 'Klein'], ['mittel', 'Mittel'], ['gross', 'Groß']].map(function (o) {
+        return '<button data-act="groesse" data-id="' + o[0] + '"' + (gr === o[0] ? ' class="an"' : '') + '>' + o[1] + '</button>';
+      }).join('') + '</div>';
+  }
   html += '<div class="feld" style="margin-top:18px"><label for="fName">Wie darf ich dich begrüßen?</label><input type="text" id="fName" maxlength="40" placeholder="Dein Name" value="' + esc(ls('lk_name') || '') + '"></div>';
   html += '<h3>App</h3>' + z('startbildschirm', '', '⌂', 'Auf den Startbildschirm legen', 'So hast du die App immer griffbereit') +
     (D.sheetUrl ? '<a class="zeile" href="' + esc(D.sheetUrl) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="sym">▦</span><span class="txt">Tabellen am Rechner bearbeiten<small>Öffnet dein Daten-Sheet in Google Drive</small></span>' + pfeil + '</a>' : '') +
@@ -1794,6 +1808,7 @@ var AKT = {
   sitEdit: function (d) { modalSituation(d.id); },
   wertEdit: function (d) { modalWert(d.id); },
   theme: function (d) { setzeTheme(d.id); render(true); },
+  groesse: function (d) { setzeGroesse(d.id); render(true); },
   startbildschirm: modalStartbildschirm,
   neuLaden: function () { toast('Lade neu …'); setSync('laeuft'); laden().then(function () { if (!outbox.length) setSync(''); }); }
 };
@@ -1833,6 +1848,12 @@ $$('#nav button').forEach(function (b) {
 });
 window.addEventListener('online', abarbeiten);
 
+/* Größe am Rechner: wirkt nur in der Desktop-Ansicht (StylesDesktop), am Handy nie */
+function setzeGroesse(g) {
+  if (['klein', 'mittel', 'gross'].indexOf(g) === -1) g = 'mittel';
+  document.documentElement.dataset.gr = g;
+  ls('lk_groesse', g);
+}
 function setzeTheme(t) {
   document.documentElement.dataset.lk = t;
   ls('lk_theme', t);
