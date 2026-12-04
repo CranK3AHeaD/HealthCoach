@@ -34,6 +34,7 @@ Einrichtung, Tabellenblätter, Direktlinks und die automatische Bereitstellung s
 | `sw.js` | räumt auf Geräten mit der früheren App den alten Zwischenspeicher ab |
 | `.github/workflows/pages.yml` | veröffentlicht Hülle, Weiterleitung und Symbole auf GitHub Pages |
 | `.github/workflows/apps-script.yml` | stellt `apps-script/` nach jedem Merge per clasp bereit |
+| `leistung/`, `.github/workflows/leistung.yml` | Leistungsmessung mit Testdaten und Lighthouse CI als Grenze bei jedem Pull Request ([`leistung/LEISTUNG.md`](leistung/LEISTUNG.md)) |
 
 Persönliche Daten (Datenübernahme-Dateien, Schlüssel) liegen nie im Repository.
 
