@@ -1,0 +1,83 @@
+<style>
+/* =========================================================
+   Desktop-Ansicht (ab 1024 px Breite)
+   Am Handy und Tablet im Hochformat ändert sich nichts. Auf großen Bildschirmen
+   wird die Leiste unten zur Seitenleiste links, SOS sitzt immer sichtbar unten
+   in der Seitenleiste, und „Heute“ zeigt Kompass und Richtung nebeneinander.
+   ========================================================= */
+@media (min-width: 1024px) {
+  :root { --side: 248px; }
+  body { padding-left: var(--side); }
+
+  /* Seitenleiste */
+  .nav {
+    top: 0; bottom: 0; left: 0; right: auto; width: var(--side); max-width: none; height: auto; margin: 0;
+    flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 4px;
+    padding: 96px 16px 24px; border-radius: 0; border: 0; border-right: 1px solid var(--line-2);
+    background: color-mix(in srgb, var(--bg-2) 82%, transparent);
+    box-shadow: inset -1px 0 0 var(--hi);
+  }
+  .nav button {
+    flex-direction: row; justify-content: flex-start; gap: 14px; width: 100%; min-height: 46px;
+    padding: 10px 12px; border-radius: 12px;
+    font: 600 15px var(--font); letter-spacing: 0; text-transform: none; color: var(--ink-2);
+    transition: background .2s, color .2s;
+  }
+  .nav button span { display: inline; }
+  .nav button svg { width: 21px; height: 21px; flex: none; }
+  .nav button:hover { background: var(--hi); color: var(--ink); }
+  .nav button.aktiv { background: var(--accent-soft); color: var(--accent); }
+  .nav button.aktiv svg { color: var(--accent); }
+  .nav button.aktiv::after { display: none; }
+  .nav button kbd {
+    margin-left: auto; font: 600 11px var(--font); color: var(--muted);
+    border: 1px solid var(--line-2); border-radius: 5px; padding: 0 5px;
+  }
+  .nav button kbd, .nav .nav-sos-mitte small { display: inline-block; }
+
+  /* SOS unten in der Seitenleiste, immer sichtbar */
+  .nav .nav-sos-mitte {
+    order: 9; margin-top: auto; width: 100%; height: 58px; border-radius: 16px;
+    justify-content: center; gap: 10px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.25), 0 12px 30px -12px rgba(207,170,98,.6);
+  }
+  .nav .nav-sos-mitte:hover { background: var(--messing); color: var(--accent-ink); filter: brightness(1.05); }
+  .nav .nav-sos-mitte b { font: 400 20px var(--font-h); letter-spacing: .14em; }
+  .nav .nav-sos-mitte small { position: relative; font: 600 12px var(--font); opacity: .75; }
+  .nav .nav-sos-mitte.aktiv { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+  /* Marke oben in der Seitenleiste, auch auf Unterseiten */
+  .brand, .brand[hidden] { display: flex; position: fixed; top: 34px; left: 28px; z-index: 21; }
+
+  /* Kopfzeile und Inhalt */
+  .top { z-index: 22; max-width: 1160px; margin: 0 auto; padding: 22px 40px 12px; }
+  .view { max-width: 880px; padding: 4px 40px 64px; }
+  .view[data-ansicht="kompass"], .view[data-ansicht="regeln"], .view[data-ansicht="energie"] { max-width: 1160px; }
+
+  .toast { left: calc(50% + var(--side) / 2); bottom: 30px; }
+
+  /* Heute: Kompass links, Richtung für heute rechts */
+  .view[data-ansicht="kompass"] {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: 36px; align-items: start;
+  }
+  .view[data-ansicht="kompass"] > * { grid-column: 1 / -1; }
+  .view[data-ansicht="kompass"] > .gruss { grid-column: 1; grid-row: 1; }
+  .view[data-ansicht="kompass"] > h3 { grid-column: 2; grid-row: 1; align-self: end; margin: 10px 0 14px; }
+  .view[data-ansicht="kompass"] > .hero { grid-column: 1; grid-row: 2; margin-top: 0; }
+  .view[data-ansicht="kompass"] > .act-richtung { grid-column: 2; grid-row: 2 / span 2; }
+  .view[data-ansicht="kompass"] > .act-tipp-hint { grid-column: 1; grid-row: 3; }
+
+  /* Mein Kompass: Energiegeber und -räuber in zwei Spalten */
+  .en-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+  :root { --side: 212px; }
+  .nav button kbd { display: none; }
+  .brand, .brand[hidden] { left: 22px; letter-spacing: .2em; }
+}
+/* Am Handy bleiben Tastenhinweise und Zusatztext unsichtbar */
+@media (max-width: 1023px) {
+  .nav button kbd, .nav .nav-sos-mitte small { display: none; }
+}
+</style>

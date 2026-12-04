@@ -13,7 +13,7 @@ Eine persönliche Web-App für den Alltag mit Anspannung und Krisen: Regeln nach
 - **Rückblick**: Zeitstrahl, Tagesverlauf als Stimmungsband, Werte-Landkarte im Wochenvergleich und eine Wochenauswertung durch Gemini.
 - **Erinnerungen** per Mail zu festen Zeiten, mit Direktlinks zu Check-in, Dankbarkeit und Wochenrückblick.
 
-Die App ist auf Deutsch, für das Handy gebaut und lässt sich zum Home-Bildschirm hinzufügen.
+Die App ist auf Deutsch, für das Handy gebaut und lässt sich zum Home-Bildschirm hinzufügen. Am Rechner (ab 1024 px Breite) zeigt sie eine Desktop-Ansicht: Seitenleiste links mit SOS immer sichtbar, „Heute“ mit Kompass und Richtung nebeneinander, Tasten 1 bis 4 wechseln die Bereiche und S öffnet SOS.
 
 ## So ist sie gebaut
 
@@ -26,7 +26,7 @@ Einrichtung, Tabellenblätter, Direktlinks und die automatische Bereitstellung s
 | `apps-script/Code.gs` | Server-Seite: Sheet-Zugriff, Gemini, Erinnerungen, Zugangsschlüssel |
 | `apps-script/Index.html` | Grundgerüst der Oberfläche, bindet die Teile unten ein |
 | `apps-script/App*.html` | Programm der Oberfläche in Teilen: Kern, Frühwarnzeichen, Kompass, ACT, Start (ohne eigenes `<script>`, Index.html fasst sie zusammen) |
-| `apps-script/Styles*.html` | Gestaltung in Teilen: Grundlage, Frühwarnzeichen, Kompass, ACT, Barrierefreiheit |
+| `apps-script/Styles*.html` | Gestaltung in Teilen: Grundlage, Frühwarnzeichen, Kompass, ACT, Energie, Barrierefreiheit, Desktop |
 | `apps-script/appsscript.json`, `.claspignore` | Projekt-Einstellungen für Apps Script und clasp |
 | `kompass/` | Hülle ohne Google-Hinweis (GitHub Pages) |
 | `icons/` | App-Symbole für Home-Bildschirm und Hülle |

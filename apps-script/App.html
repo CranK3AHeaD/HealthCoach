@@ -300,6 +300,7 @@ function render(still) {
     el.innerHTML = html;
     window.scrollTo(0, 0);
   }
+  el.dataset.ansicht = v;
   var unter = HAUPT.indexOf(v) === -1;
   $('#btnZurueck').hidden = !unter;
   $('#brand').hidden = unter;
@@ -1811,6 +1812,18 @@ document.addEventListener('click', function (e) {
 document.addEventListener('click', function (e) { if (e.target.closest('.segment')) setTimeout(function () { ariaZustand(document); }, 0); });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && !$('#modal').hidden) schliesseModal();
+});
+/* Am Rechner: Tasten 1 bis 4 wechseln die Bereiche, S öffnet SOS.
+   Nur auf großen Bildschirmen, nie beim Schreiben und nie mit offenem Dialog. */
+document.addEventListener('keydown', function (e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !$('#modal').hidden) return;
+  if (!window.matchMedia || !window.matchMedia('(min-width: 1024px)').matches) return;
+  var t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  var ziel = { '1': 'kompass', '2': 'regeln', '3': 'fwz', '4': 'rueckblick', s: 'sos', S: 'sos' }[e.key];
+  if (!ziel) return;
+  var b = $('#nav button[data-nav="' + ziel + '"]');
+  if (b) { e.preventDefault(); b.click(); }
 });
 $('#btnZurueck').addEventListener('click', zurueck);
 $$('#nav button').forEach(function (b) {
