@@ -9,6 +9,19 @@
   :root { --side: 248px; }
   body { padding-left: var(--side); }
 
+  /* Größe: Die App ist fürs Handy gemacht und wirkt am Rechner sonst zu groß.
+     „Mittel“ ist der Standard, in den Einstellungen wählbar. */
+  body { zoom: .86; }
+  html[data-gr="klein"] body { zoom: .76; }
+  html[data-gr="gross"] body { zoom: 1; }
+
+  /* Schärfe: Ebenen mit Mischmodus und Weichzeichner lassen Text auf Rechnern
+     mit Skalierung (z. B. 125 % oder 150 % unter Windows) unscharf wirken. */
+  body { -webkit-font-smoothing: auto; }
+  .korn { display: none; }
+  .nav, .icon-btn { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .nav { background: var(--bg-2); }
+
   /* Seitenleiste */
   .nav {
     top: 0; bottom: 0; left: 0; right: auto; width: var(--side); max-width: none; height: auto; margin: 0;
@@ -50,7 +63,7 @@
   .brand, .brand[hidden] { display: flex; position: fixed; top: 34px; left: 28px; z-index: 21; }
 
   /* Kopfzeile und Inhalt */
-  .top { z-index: 22; max-width: 1160px; margin: 0 auto; padding: 22px 40px 12px; }
+  .top { z-index: 22; padding: 22px max(40px, calc((100% - 1080px) / 2)) 12px; }
   .view { max-width: 880px; padding: 4px 40px 64px; }
   .view[data-ansicht="kompass"], .view[data-ansicht="regeln"], .view[data-ansicht="energie"] { max-width: 1160px; }
 
