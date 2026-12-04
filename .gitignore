@@ -2,3 +2,6 @@ datenuebernahme*.sql
 .DS_Store
 node_modules/
 Datenuebernahme.gs
+leistung/seite/
+leistung/bericht/
+.lighthouseci/

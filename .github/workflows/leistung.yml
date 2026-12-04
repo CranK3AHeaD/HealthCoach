@@ -1,0 +1,37 @@
+name: Leistung prüfen
+
+# Baut aus apps-script/ eine Testseite mit erfundenen Daten (1 Jahr Nutzung) und misst sie mit
+# Lighthouse CI. Schlägt fehl, wenn Start-Blockierzeit, erster Inhalt, Layout-Verschiebung oder
+# Seitengröße die Grenzen in leistung/lighthouserc.json überschreiten. Die Berichte liegen als
+# Artefakt am Lauf. Es wird nichts öffentlich hochgeladen. Mehr in leistung/LEISTUNG.md.
+
+on:
+  pull_request:
+    paths: ['apps-script/**', 'leistung/**', '.github/workflows/leistung.yml']
+  push:
+    branches: [main]
+    paths: ['apps-script/**', 'leistung/**', '.github/workflows/leistung.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Testseite bauen
+        run: node leistung/testseite.cjs
+      - name: Lighthouse CI
+        run: npx --yes @lhci/cli@0.16.1 autorun --config=leistung/lighthouserc.json
+      - name: Berichte aufbewahren
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lighthouse-berichte
+          path: leistung/bericht/
+          if-no-files-found: ignore
